@@ -5,6 +5,9 @@ django-cors-headers==4.3.1
 django-filter==24.2
 psycopg2-binary==2.9.9
 celery==5.3.6
+django-celery-beat==2.6.0
+django-celery-results==2.5.1
+flower==2.0.1
 redis==5.0.3
 python-decouple==3.8
 Pillow==10.3.0

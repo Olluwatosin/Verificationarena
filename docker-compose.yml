@@ -28,6 +28,7 @@ services:
       retries: 5
 
   backend:
+    image: veriflow-backend
     build:
       context: ./backend
       dockerfile: ../docker/Dockerfile.backend
@@ -51,24 +52,23 @@ services:
       retries: 3
 
   celery_worker:
-    build:
-      context: ./backend
-      dockerfile: ../docker/Dockerfile.backend
+    image: veriflow-backend
     container_name: veriflow_celery_worker
-    command: celery -A config worker -l info
+    command: celery -A config worker -l info -Q default,sla,notifications,reports,financials
     volumes:
       - ./backend:/app
     env_file:
       - .env
     depends_on:
-      - postgres
-      - redis
-      - backend
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      backend:
+        condition: service_started
 
   celery_beat:
-    build:
-      context: ./backend
-      dockerfile: ../docker/Dockerfile.backend
+    image: veriflow-backend
     container_name: veriflow_celery_beat
     command: celery -A config beat -l info
     volumes:
@@ -76,9 +76,28 @@ services:
     env_file:
       - .env
     depends_on:
-      - postgres
-      - redis
-      - backend
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      backend:
+        condition: service_started
+
+  flower:
+    image: veriflow-backend
+    container_name: veriflow_flower
+    command: celery -A config flower --port=5555
+    ports:
+      - "5555:5555"
+    env_file:
+      - .env
+    depends_on:
+      redis:
+        condition: service_healthy
+      celery_worker:
+        condition: service_started
+    profiles:
+      - dev
 
   frontend:
     build:

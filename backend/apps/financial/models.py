@@ -1,7 +1,7 @@
 """
 apps/financial/models.py
 
-Financial tracking and payment audit logs.
+Financial tracking, payment logs, and aggregate summaries.
 """
 
 from django.db import models
@@ -11,9 +11,10 @@ from apps.core.models import TimeStampedModel
 class PaymentAuditLog(TimeStampedModel):
     """
     Audit trail for all payment-related activities.
-    
+
     Tenant-scoped: Linked to case which is tenant-scoped.
     """
+
     company = models.ForeignKey(
         'companies.Company',
         on_delete=models.CASCADE,
@@ -26,8 +27,7 @@ class PaymentAuditLog(TimeStampedModel):
         null=True,
         blank=True
     )
-    
-    # Transaction details
+
     transaction_id = models.CharField(max_length=100, unique=True, db_index=True)
     transaction_type = models.CharField(
         max_length=50,
@@ -38,12 +38,10 @@ class PaymentAuditLog(TimeStampedModel):
             ('CREDIT', 'Credit'),
         ]
     )
-    
-    # Amount
+
     amount = models.DecimalField(max_digits=10, decimal_places=2)
     currency = models.CharField(max_length=3, default='USD')
-    
-    # Payment method
+
     payment_method = models.CharField(
         max_length=50,
         choices=[
@@ -54,8 +52,7 @@ class PaymentAuditLog(TimeStampedModel):
             ('OTHER', 'Other'),
         ]
     )
-    
-    # Status
+
     status = models.CharField(
         max_length=50,
         choices=[
@@ -66,12 +63,10 @@ class PaymentAuditLog(TimeStampedModel):
             ('REFUNDED', 'Refunded'),
         ]
     )
-    
-    # References
+
     payment_reference = models.CharField(max_length=255, blank=True)
     external_reference = models.CharField(max_length=255, blank=True)
-    
-    # Metadata
+
     description = models.TextField(blank=True)
     processed_by = models.ForeignKey(
         'users.User',
@@ -80,11 +75,9 @@ class PaymentAuditLog(TimeStampedModel):
         related_name='processed_payments'
     )
     processed_at = models.DateTimeField(null=True, blank=True)
-    
-    # Additional data (JSON for flexibility)
+
     metadata = models.JSONField(default=dict, blank=True)
-    
-    # Indexed for fast financial queries
+
     class Meta:
         verbose_name_plural = 'Payment Audit Logs'
         indexes = [
@@ -95,6 +88,33 @@ class PaymentAuditLog(TimeStampedModel):
             models.Index(fields=['transaction_type']),
             models.Index(fields=['status']),
         ]
-    
+
     def __str__(self):
         return f"{self.transaction_id} - {self.amount} {self.currency}"
+
+
+class FinancialSummary(TimeStampedModel):
+    """
+    Cached monthly company-scoped financial summary for dashboards/reports.
+    """
+
+    company = models.ForeignKey(
+        'companies.Company',
+        on_delete=models.CASCADE,
+        related_name='financial_summaries',
+    )
+    year = models.PositiveIntegerField(db_index=True)
+    month = models.PositiveSmallIntegerField(db_index=True)
+    transaction_count = models.PositiveIntegerField(default=0)
+    total_amount = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+
+    class Meta:
+        verbose_name_plural = 'Financial Summaries'
+        unique_together = [['company', 'year', 'month']]
+        indexes = [
+            models.Index(fields=['company', 'year', 'month']),
+            models.Index(fields=['year', 'month']),
+        ]
+
+    def __str__(self):
+        return f"{self.company.name} {self.year}-{self.month:02d}: {self.total_amount}"

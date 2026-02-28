@@ -5,7 +5,7 @@ Django admin configuration for Financial models.
 """
 
 from django.contrib import admin
-from .models import PaymentAuditLog
+from .models import PaymentAuditLog, FinancialSummary
 
 
 @admin.register(PaymentAuditLog)
@@ -40,3 +40,13 @@ class PaymentAuditLogAdmin(admin.ModelAdmin):
             'classes': ('collapse',)
         }),
     )
+
+
+@admin.register(FinancialSummary)
+class FinancialSummaryAdmin(admin.ModelAdmin):
+    """Admin interface for monthly financial summaries."""
+    list_display = ['company', 'year', 'month', 'transaction_count', 'total_amount', 'updated_at']
+    list_filter = ['year', 'month', 'company']
+    search_fields = ['company__name']
+    readonly_fields = ['id', 'created_at', 'updated_at']
+    autocomplete_fields = ['company']

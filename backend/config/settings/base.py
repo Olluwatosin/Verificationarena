@@ -5,10 +5,10 @@ Base Django settings for VeriFlow.
 Contains all shared configuration between dev and prod environments.
 """
 
-import os
 from pathlib import Path
 from datetime import timedelta
 from decouple import config
+from kombu import Exchange, Queue
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
@@ -18,7 +18,7 @@ DEBUG = config('DJANGO_DEBUG', default=False, cast=bool)
 
 ALLOWED_HOSTS = config('DJANGO_ALLOWED_HOSTS', default='localhost').split(',')
 
-# ─── Application Definition ────────────────────────────────────────
+# Application Definition
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -27,7 +27,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    
+
     # Third-party apps
     'rest_framework',
     'rest_framework_simplejwt',
@@ -37,7 +37,9 @@ INSTALLED_APPS = [
     'drf_spectacular',
     'django_fsm',
     'axes',
-    
+    'django_celery_beat',
+    'django_celery_results',
+
     # VeriFlow apps
     'apps.core',
     'apps.companies',
@@ -86,8 +88,7 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'config.wsgi.application'
 
-# ─── Database Configuration ────────────────────────────────────────
-# PostgreSQL with shared schema multi-tenancy approach
+# Database Configuration
 
 DATABASES = {
     'default': {
@@ -100,11 +101,10 @@ DATABASES = {
     }
 }
 
-# ─── Authentication Configuration ────────────────────────────────────────
+# Authentication Configuration
 
 AUTH_USER_MODEL = 'users.User'
 
-# Use Argon2 for password hashing (most secure)
 PASSWORD_HASHERS = [
     'django.contrib.auth.hashers.Argon2PasswordHasher',
     'django.contrib.auth.hashers.PBKDF2PasswordHasher',
@@ -119,9 +119,8 @@ AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
 ]
 
-# Django Axes - Brute force protection
 AXES_FAILURE_LIMIT = 5
-AXES_COOLOFF_TIME = 1  # 1 hour
+AXES_COOLOFF_TIME = 1
 AXES_LOCK_OUT_BY_IP = True
 AXES_RESET_ON_SUCCESS = True
 AUTHENTICATION_BACKENDS = [
@@ -129,8 +128,7 @@ AUTHENTICATION_BACKENDS = [
     'django.contrib.auth.backends.ModelBackend',
 ]
 
-# ─── JWT Configuration ────────────────────────────────────────
-# Tokens rotate on refresh. Refresh tokens blacklisted after use.
+# JWT Configuration
 
 SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=config('JWT_ACCESS_TOKEN_LIFETIME', default=60, cast=int)),
@@ -149,8 +147,7 @@ SIMPLE_JWT = {
     'TOKEN_TYPE_CLAIM': 'token_type',
 }
 
-# ─── Django REST Framework Configuration ────────────────────────────────────────
-# API versioning enabled from day one. All routes prefixed with /api/v1/
+# Django REST Framework Configuration
 
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
@@ -169,29 +166,60 @@ REST_FRAMEWORK = {
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
 }
 
-# ─── CORS Configuration ────────────────────────────────────────
+# CORS Configuration
 
 CORS_ALLOWED_ORIGINS = config('CORS_ALLOWED_ORIGINS', default='http://localhost:5173').split(',')
 CORS_ALLOW_CREDENTIALS = True
 
-# ─── Celery Configuration ────────────────────────────────────────
-# Redis-backed broker for async task processing
+# Celery Configuration
 
-CELERY_BROKER_URL = config('CELERY_BROKER_URL')
-CELERY_RESULT_BACKEND = config('CELERY_RESULT_BACKEND')
+CELERY_BROKER_URL = config('CELERY_BROKER_URL', default='redis://redis:6379/0')
+CELERY_RESULT_BACKEND = config('CELERY_RESULT_BACKEND', default='redis://redis:6379/0')
 CELERY_ACCEPT_CONTENT = ['json']
 CELERY_TASK_SERIALIZER = 'json'
 CELERY_RESULT_SERIALIZER = 'json'
-CELERY_TIMEZONE = 'UTC'
+CELERY_TIMEZONE = config('CELERY_TIMEZONE', default='Africa/Lagos')
+CELERY_BEAT_SCHEDULER = 'django_celery_beat.schedulers:DatabaseScheduler'
+CELERY_RESULT_EXTENDED = True
 
-# ─── Internationalization ────────────────────────────────────────
+CELERY_TASK_DEFAULT_QUEUE = 'default'
+CELERY_TASK_DEFAULT_EXCHANGE = 'default'
+CELERY_TASK_DEFAULT_ROUTING_KEY = 'default'
+CELERY_TASK_QUEUES = (
+    Queue('default', Exchange('default'), routing_key='default'),
+    Queue('sla', Exchange('sla'), routing_key='sla.#'),
+    Queue('notifications', Exchange('notifications'), routing_key='notifications.#'),
+    Queue('reports', Exchange('reports'), routing_key='reports.#'),
+    Queue('financials', Exchange('financials'), routing_key='financials.#'),
+)
+
+CELERY_TASK_ROUTES = {
+    'apps.cases.tasks.check_sla_deadlines': {
+        'queue': 'sla',
+        'routing_key': 'sla.check_deadlines',
+    },
+    'apps.notifications.tasks.send_sla_breach_notification': {
+        'queue': 'notifications',
+        'routing_key': 'notifications.sla_breach',
+    },
+    'apps.financial.tasks.aggregate_financial_data': {
+        'queue': 'financials',
+        'routing_key': 'financials.aggregate',
+    },
+    'apps.reports.tasks.generate_pdf_report': {
+        'queue': 'reports',
+        'routing_key': 'reports.pdf',
+    },
+}
+
+# Internationalization
 
 LANGUAGE_CODE = 'en-us'
-TIME_ZONE = 'UTC'
+TIME_ZONE = config('DJANGO_TIMEZONE', default='UTC')
 USE_I18N = True
 USE_TZ = True
 
-# ─── Static Files Configuration ────────────────────────────────────────
+# Static Files Configuration
 
 STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
@@ -199,11 +227,7 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 MEDIA_URL = 'media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
-# ─── Default Primary Key Field Type ────────────────────────────────────────
-
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
-
-# ─── API Documentation Configuration ────────────────────────────────────────
 
 SPECTACULAR_SETTINGS = {
     'TITLE': 'VeriFlow API',
