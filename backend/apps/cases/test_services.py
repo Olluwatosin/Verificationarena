@@ -83,9 +83,9 @@ class CaseServiceTestCase(TestCase):
         self.assertEqual(case.assigned_to_id, self.assignee.id)
         self.assertTrue(
             AuditLog.objects.filter(
-                entity_type='Case',
-                entity_id=str(case.id),
-                action='ASSIGNMENT',
+                target_type='Case',
+                target_id=case.id,
+                action='case_assigned',
             ).exists()
         )
         mock_send.assert_called_once()

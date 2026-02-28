@@ -8,6 +8,7 @@ from django.db import models
 from django_fsm import FSMField, transition
 from django.contrib.postgres.indexes import GinIndex
 from django.contrib.postgres.search import SearchVector, SearchVectorField
+from simple_history.models import HistoricalRecords
 from apps.core.models import TimeStampedModel
 
 
@@ -108,6 +109,7 @@ class Case(TimeStampedModel):
     is_deleted = models.BooleanField(default=False)
     deleted_at = models.DateTimeField(null=True, blank=True)
     search_vector = SearchVectorField(null=True, editable=False)
+    history = HistoricalRecords()
     
     # Indexed for fast queries on common filters
     class Meta:

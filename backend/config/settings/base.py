@@ -37,6 +37,7 @@ INSTALLED_APPS = [
     'drf_spectacular',
     'django_fsm',
     'axes',
+    'simple_history',
     'django_celery_beat',
     'django_celery_results',
 
@@ -64,6 +65,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'simple_history.middleware.HistoryRequestMiddleware',
     'axes.middleware.AxesMiddleware',
     'apps.core.middleware.CompanyScopingMiddleware',
 ]

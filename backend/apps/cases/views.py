@@ -54,7 +54,7 @@ class CaseViewSet(viewsets.ModelViewSet):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        case = CaseService.create(serializer.validated_data, request.user.company)
+        case = CaseService.create(serializer.validated_data, request.user.company, actor=request.user)
         out = CaseSerializer(case, context=self.get_serializer_context())
         return Response(out.data, status=status.HTTP_201_CREATED)
 

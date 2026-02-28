@@ -1,79 +1,75 @@
 """
 apps/audit/models.py
 
-Audit logging for all system activities.
+Audit log models for the Audit app.
+Stores immutable business-level security/compliance events.
 """
 
+from django.contrib.postgres.indexes import GinIndex
 from django.db import models
+
 from apps.core.models import TimeStampedModel
 
 
 class AuditLog(TimeStampedModel):
     """
-    Comprehensive audit trail for all system activities.
-    
-    Tenant-scoped: Tracks activities within a company context.
+    Immutable business audit entry.
+
+    Responsibilities:
+    - Capture security/compliance-relevant actions across modules.
+    - Preserve historical records even when related company/user records are deleted.
+    - Expose structured metadata for forensic querying.
     """
     company = models.ForeignKey(
         'companies.Company',
-        on_delete=models.CASCADE,
-        related_name='audit_logs'
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='audit_logs',
     )
-    user = models.ForeignKey(
+    actor = models.ForeignKey(
         'users.User',
         on_delete=models.SET_NULL,
         null=True,
-        related_name='audit_logs'
+        blank=True,
+        related_name='audit_logs',
     )
-    
-    # Action details
-    action = models.CharField(
-        max_length=50,
-        choices=[
-            ('CREATE', 'Create'),
-            ('UPDATE', 'Update'),
-            ('DELETE', 'Delete'),
-            ('VIEW', 'View'),
-            ('EXPORT', 'Export'),
-            ('LOGIN', 'Login'),
-            ('LOGOUT', 'Logout'),
-            ('STATUS_CHANGE', 'Status Change'),
-            ('ASSIGNMENT', 'Assignment'),
-            ('UPLOAD', 'Upload'),
-            ('DOWNLOAD', 'Download'),
-        ],
-        db_index=True
-    )
-    
-    # Entity details
-    entity_type = models.CharField(
-        max_length=50,
-        help_text="Model name (e.g., Case, Document, User)"
-    )
-    entity_id = models.CharField(
-        max_length=100,
-        help_text="ID of the affected entity"
-    )
-    
-    # Change tracking
-    old_value = models.JSONField(null=True, blank=True)
-    new_value = models.JSONField(null=True, blank=True)
-    
-    # Context
-    description = models.TextField(blank=True)
-    ip_address = models.GenericIPAddressField(null=True, blank=True)
-    user_agent = models.TextField(blank=True)
-    
-    # Indexed for fast audit queries
+    action = models.CharField(max_length=100, db_index=True)
+    target_type = models.CharField(max_length=100, db_index=True)
+    target_id = models.UUIDField(db_index=True)
+    metadata = models.JSONField(default=dict, blank=True)
+
+    # Indexed for fast audit queries and metadata search.
     class Meta:
         verbose_name_plural = 'Audit Logs'
         indexes = [
+            models.Index(fields=['created_at']),
             models.Index(fields=['company', 'created_at']),
             models.Index(fields=['company', 'action']),
-            models.Index(fields=['company', 'entity_type']),
-            models.Index(fields=['user', 'created_at']),
-            models.Index(fields=['entity_type', 'entity_id']),
+            models.Index(fields=['target_type', 'target_id']),
+            models.Index(fields=['actor', 'created_at']),
+            GinIndex(fields=['metadata'], name='auditlog_metadata_gin'),
         ]
-    
+
+    def save(self, *args, **kwargs):
+        """
+        Persist a new immutable audit row.
+
+        Raises:
+            ValueError: If an existing audit row is updated.
+        """
+        if not self._state.adding and AuditLog.objects.filter(pk=self.pk).exists():
+            raise ValueError('AuditLog entries are immutable and cannot be updated.')
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        """
+        Block deletion of audit entries.
+
+        Raises:
+            ValueError: Always, because audit rows are immutable.
+        """
+        raise ValueError('AuditLog entries are immutable and cannot be deleted.')
+
     def __str__(self):
-        return f"{self.action} on {self.entity_type} by {self.user}"
+        return f'{self.action} on {self.target_type} ({self.target_id})'

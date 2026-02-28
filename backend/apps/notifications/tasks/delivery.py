@@ -6,6 +6,7 @@ from django.template.loader import render_to_string
 from django.utils.html import strip_tags
 from celery import shared_task
 
+from apps.audit.services import AuditService
 from apps.cases.models import Case
 from apps.notifications.models import NotificationLog
 from apps.permissions.models import UserCompanyPermission
@@ -96,6 +97,20 @@ def send_notification(notification_type, recipient_id, company_id, context=None)
 
     notification_log.metadata = metadata
     notification_log.save(update_fields=['metadata', 'updated_at'])
+
+    AuditService.log(
+        company=recipient.company,
+        actor=None,
+        action='notification_dispatched',
+        target_type='Notification',
+        target_id=notification_log.id,
+        metadata={
+            'notification_type': notification_type,
+            'recipient_id': str(recipient.id),
+            'email_sent': metadata.get('email_sent'),
+            'source': 'apps.notifications.tasks.send_notification',
+        },
+    )
 
     return {
         'status': 'sent',

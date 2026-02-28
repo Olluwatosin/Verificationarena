@@ -5,7 +5,9 @@ Permission models for role-based access control.
 """
 
 from django.db import models
+from simple_history.models import HistoricalRecords
 from apps.core.models import TimeStampedModel
+from apps.audit.services import AuditService
 
 
 class UserCompanyPermission(TimeStampedModel):
@@ -64,6 +66,7 @@ class UserCompanyPermission(TimeStampedModel):
     can_generate_report = models.BooleanField(default=False)
 
     is_active = models.BooleanField(default=True)
+    history = HistoricalRecords()
 
     class Meta:
         verbose_name_plural = 'User Company Permissions'
@@ -126,20 +129,22 @@ class UserCompanyPermission(TimeStampedModel):
 
     def _write_audit_log(self, action, old_value, new_value, description):
         """Write permission change to AuditLog."""
-        from apps.audit.models import AuditLog
         from apps.core.middleware import get_current_user
 
         actor = get_current_user() or self.user
 
-        AuditLog.objects.create(
+        AuditService.log(
             company=self.company,
-            user=actor,
-            action=action,
-            entity_type='UserCompanyPermission',
-            entity_id=str(self.pk),
-            old_value=old_value,
-            new_value=new_value,
-            description=description,
+            actor=actor,
+            action=f'permission_{action.lower()}',
+            target_type='Permission',
+            target_id=self.pk,
+            metadata={
+                'old': old_value,
+                'new': new_value,
+                'description': description,
+                'source': 'apps.permissions.models.UserCompanyPermission',
+            },
         )
 
     def _send_permission_changed_notification(self, description):

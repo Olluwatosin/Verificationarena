@@ -5,6 +5,7 @@ Notification tracking and in-app delivery logs.
 """
 
 from django.db import models
+from simple_history.models import HistoricalRecords
 from apps.core.models import TimeStampedModel
 
 
@@ -43,6 +44,7 @@ class NotificationLog(TimeStampedModel):
     message = models.TextField()
     is_read = models.BooleanField(default=False, db_index=True)
     metadata = models.JSONField(default=dict, blank=True)
+    history = HistoricalRecords()
 
     class Meta:
         verbose_name_plural = 'Notification Logs'

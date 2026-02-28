@@ -5,7 +5,7 @@ from django.db import models, transaction
 from django.utils import timezone
 from django_fsm import can_proceed
 
-from apps.audit.models import AuditLog
+from apps.audit.services import AuditService
 from apps.cases.models import Case
 from apps.notifications.models import NotificationLog
 from apps.notifications.services import NotificationService
@@ -26,7 +26,7 @@ class CaseService:
 
     @staticmethod
     @transaction.atomic
-    def create(data, company):
+    def create(data, company, actor=None):
         """
         Create a case with auto-calculated SLA deadline from verification_type.sla_days.
         """
@@ -37,7 +37,23 @@ class CaseService:
             sla_days = max(1, int((verification_type.default_sla_hours or 24) / 24))
         data['sla_deadline'] = now + relativedelta(days=sla_days)
         data['company'] = company
-        return Case.objects.create(**data)
+        case = Case.objects.create(**data)
+        AuditService.log(
+            company=company,
+            actor=actor,
+            action='case_created',
+            target_type='Case',
+            target_id=case.id,
+            metadata={
+                'new': {
+                    'status': case.status,
+                    'case_id': case.case_id,
+                    'sla_deadline': case.sla_deadline.isoformat() if case.sla_deadline else None,
+                },
+                'source': 'apps.cases.services.CaseService.create',
+            },
+        )
+        return case
 
     @staticmethod
     @transaction.atomic
@@ -57,10 +73,9 @@ class CaseService:
         CaseService._write_audit(
             case=case,
             actor=actor,
-            action='ASSIGNMENT',
+            action='case_assigned',
             old_status=old_status,
             new_status=case.status,
-            description=f'Case assigned to {assignee.email}',
             metadata={'assignee_id': str(assignee.id)},
         )
 
@@ -101,10 +116,9 @@ class CaseService:
         CaseService._write_audit(
             case=case,
             actor=actor,
-            action='STATUS_CHANGE',
+            action='case_status_changed',
             old_status=old_status,
             new_status=case.status,
-            description=f'Status changed from {old_status} to {case.status}',
         )
 
         # Notify assignee when present.
@@ -158,15 +172,17 @@ class CaseService:
         return round((compliant / total) * 100, 2)
 
     @staticmethod
-    def _write_audit(case, actor, action, old_status, new_status, description, metadata=None):
+    def _write_audit(case, actor, action, old_status, new_status, metadata=None):
         """Write transition/assignment audit event."""
-        AuditLog.objects.create(
+        AuditService.log(
             company=case.company,
-            user=actor,
+            actor=actor,
             action=action,
-            entity_type='Case',
-            entity_id=str(case.id),
-            old_value={'status': old_status},
-            new_value={'status': new_status, **(metadata or {})},
-            description=description,
+            target_type='Case',
+            target_id=case.id,
+            metadata={
+                'old': {'status': old_status},
+                'new': {'status': new_status, **(metadata or {})},
+                'source': 'apps.cases.services.CaseService',
+            },
         )

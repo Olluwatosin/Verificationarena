@@ -61,18 +61,19 @@ class UserCompanyPermissionModelTestCase(TestCase):
         permission.save()
 
         logs = AuditLog.objects.filter(
-            entity_type='UserCompanyPermission',
-            entity_id=str(permission.id),
+            target_type='Permission',
+            target_id=permission.id,
         ).order_by('created_at')
 
         self.assertGreaterEqual(logs.count(), 2)
-        self.assertEqual(logs.first().action, 'CREATE')
+        self.assertEqual(logs.first().action, 'permission_create')
 
-        update_log = logs.filter(action='UPDATE').last()
+        update_log = logs.filter(action='permission_update').last()
         self.assertIsNotNone(update_log)
-        self.assertIn('can_view_financial', update_log.old_value)
-        self.assertIn('can_view_financial', update_log.new_value)
-        self.assertIn('->', update_log.description)
+        self.assertIn('old', update_log.metadata)
+        self.assertIn('new', update_log.metadata)
+        self.assertIn('can_view_financial', update_log.metadata['old'])
+        self.assertIn('can_view_financial', update_log.metadata['new'])
 
 
 class UserCompanyPermissionScopeApiTestCase(TestCase):

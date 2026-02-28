@@ -1,5 +1,19 @@
-"""apps/audit/urls.py"""
-from django.urls import path
+"""
+apps/audit/urls.py
+
+URL routing for audit APIs.
+"""
+
+from django.urls import include, path
+from rest_framework.routers import DefaultRouter
+
+from apps.audit.views import AuditLogViewSet
 
 app_name = 'audit'
-urlpatterns = []
+
+router = DefaultRouter()
+router.register(r'', AuditLogViewSet, basename='audit')
+
+urlpatterns = [
+    path('', include(router.urls)),
+]

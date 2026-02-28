@@ -6,6 +6,7 @@ Handles company-scoped case attachments with secure retrieval metadata.
 """
 
 from django.db import models
+from simple_history.models import HistoricalRecords
 
 from apps.core.models import TimeStampedModel
 
@@ -68,6 +69,7 @@ class Document(TimeStampedModel):
     # Soft delete
     is_deleted = models.BooleanField(default=False)
     deleted_at = models.DateTimeField(null=True, blank=True)
+    history = HistoricalRecords()
 
     # Indexed for fast company-scoped and case-scoped document retrieval.
     class Meta:

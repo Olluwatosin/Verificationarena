@@ -1,6 +1,7 @@
 """Financial tracking, payment audit logs, and aggregate summaries."""
 
 from django.db import models
+from simple_history.models import HistoricalRecords
 
 from apps.core.models import TimeStampedModel
 
@@ -33,6 +34,7 @@ class PaymentAuditLog(TimeStampedModel):
     new_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     action = models.CharField(max_length=20, choices=Action.choices, db_index=True)
     timestamp = models.DateTimeField(auto_now_add=True, db_index=True)
+    history = HistoricalRecords()
 
     class Meta:
         verbose_name_plural = 'Payment Audit Logs'

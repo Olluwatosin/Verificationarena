@@ -4,6 +4,7 @@ from django.db import models, transaction
 from django.db.models import Count, Sum
 from django.utils import timezone
 
+from apps.audit.services import AuditService
 from apps.cases.models import Case
 from apps.cases.services import CaseService
 from apps.financial.models import PaymentAuditLog
@@ -31,6 +32,18 @@ class FinancialService:
             new_amount=amount,
             action=PaymentAuditLog.Action.SET,
         )
+        AuditService.log(
+            company=case.company,
+            actor=actor,
+            action='payment_set',
+            target_type='Case',
+            target_id=case.id,
+            metadata={
+                'old': {'payment_amount': str(old_amount) if old_amount is not None else None},
+                'new': {'payment_amount': str(amount), 'payment_status': case.payment_status},
+                'source': 'apps.financial.services.FinancialService.set_payment_amount',
+            },
+        )
         return case
 
     @staticmethod
@@ -50,6 +63,18 @@ class FinancialService:
             old_amount=old_amount,
             new_amount=amount,
             action=PaymentAuditLog.Action.EDITED,
+        )
+        AuditService.log(
+            company=case.company,
+            actor=actor,
+            action='payment_edited',
+            target_type='Case',
+            target_id=case.id,
+            metadata={
+                'old': {'payment_amount': str(old_amount) if old_amount is not None else None},
+                'new': {'payment_amount': str(amount), 'payment_status': case.payment_status},
+                'source': 'apps.financial.services.FinancialService.edit_payment_amount',
+            },
         )
         return case
 
@@ -80,6 +105,22 @@ class FinancialService:
             old_amount=old_amount,
             new_amount=case.payment_amount,
             action=PaymentAuditLog.Action.MARKED_PAID,
+        )
+        AuditService.log(
+            company=case.company,
+            actor=actor,
+            action='payment_marked_paid',
+            target_type='Case',
+            target_id=case.id,
+            metadata={
+                'old': {'payment_amount': str(old_amount) if old_amount is not None else None},
+                'new': {
+                    'payment_amount': str(case.payment_amount) if case.payment_amount is not None else None,
+                    'payment_status': case.payment_status,
+                    'paid_at': case.paid_at.isoformat() if case.paid_at else None,
+                },
+                'source': 'apps.financial.services.FinancialService.mark_as_paid',
+            },
         )
 
         if case.assigned_to:
