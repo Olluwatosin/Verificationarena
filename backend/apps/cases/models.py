@@ -6,6 +6,8 @@ Case management models with FSM for status transitions.
 
 from django.db import models
 from django_fsm import FSMField, transition
+from django.contrib.postgres.indexes import GinIndex
+from django.contrib.postgres.search import SearchVector, SearchVectorField
 from apps.core.models import TimeStampedModel
 
 
@@ -42,17 +44,20 @@ class Case(TimeStampedModel):
     subject_email = models.EmailField(blank=True)
     subject_phone = models.CharField(max_length=20, blank=True)
     
+    class Status(models.TextChoices):
+        NEW = 'NEW', 'New'
+        ASSIGNED = 'ASSIGNED', 'Assigned'
+        IN_PROGRESS = 'IN_PROGRESS', 'In Progress'
+        SUBMITTED = 'SUBMITTED', 'Submitted'
+        APPROVED = 'APPROVED', 'Approved'
+        COMPLETED = 'COMPLETED', 'Completed'
+        PAID = 'PAID', 'Paid'
+        REOPENED = 'REOPENED', 'Reopened'
+
     # Case status using FSM
     status = FSMField(
-        default='DRAFT',
-        choices=[
-            ('DRAFT', 'Draft'),
-            ('SUBMITTED', 'Submitted'),
-            ('IN_PROGRESS', 'In Progress'),
-            ('PENDING_INFO', 'Pending Information'),
-            ('COMPLETED', 'Completed'),
-            ('CANCELLED', 'Cancelled'),
-        ],
+        default=Status.NEW,
+        choices=Status.choices,
         protected=True
     )
     
@@ -88,6 +93,7 @@ class Case(TimeStampedModel):
     # Soft delete
     is_deleted = models.BooleanField(default=False)
     deleted_at = models.DateTimeField(null=True, blank=True)
+    search_vector = SearchVectorField(null=True, editable=False)
     
     # Indexed for fast queries on common filters
     class Meta:
@@ -101,41 +107,51 @@ class Case(TimeStampedModel):
             models.Index(fields=['assigned_to', 'status']),
             models.Index(fields=['requesting_organization']),
             models.Index(fields=['is_deleted']),
+            GinIndex(fields=['search_vector'], name='cases_case_search_gin'),
         ]
     
     def __str__(self):
         return f"{self.case_id} - {self.subject_name}"
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        Case.objects.filter(pk=self.pk).update(
+            search_vector=SearchVector('case_id', 'subject_name', 'subject_email', 'subject_phone')
+        )
     
-    @transition(field=status, source='DRAFT', target='SUBMITTED')
-    def submit(self):
-        """Transition case from DRAFT to SUBMITTED."""
-        pass
-    
-    @transition(field=status, source='SUBMITTED', target='IN_PROGRESS')
+    @transition(field=status, source=Status.NEW, target=Status.ASSIGNED)
+    def mark_assigned(self):
+        """Transition case from NEW to ASSIGNED."""
+
+    @transition(field=status, source=[Status.ASSIGNED, Status.REOPENED], target=Status.IN_PROGRESS)
     def start_processing(self):
-        """Transition case from SUBMITTED to IN_PROGRESS."""
-        pass
-    
-    @transition(field=status, source='IN_PROGRESS', target='PENDING_INFO')
-    def request_info(self):
-        """Transition case to PENDING_INFO when more information is needed."""
-        pass
-    
-    @transition(field=status, source='PENDING_INFO', target='IN_PROGRESS')
-    def resume_processing(self):
-        """Resume processing after receiving requested information."""
-        pass
-    
-    @transition(field=status, source='IN_PROGRESS', target='COMPLETED')
+        """Transition case from ASSIGNED/REOPENED to IN_PROGRESS."""
+
+    @transition(field=status, source=Status.IN_PROGRESS, target=Status.SUBMITTED)
+    def submit(self):
+        """Transition case from IN_PROGRESS to SUBMITTED."""
+
+    @transition(field=status, source=Status.SUBMITTED, target=Status.APPROVED)
+    def approve(self):
+        """Transition case from SUBMITTED to APPROVED."""
+
+    @transition(field=status, source=Status.APPROVED, target=Status.COMPLETED)
     def complete(self):
         """Mark case as COMPLETED."""
         from django.utils import timezone
         self.completed_at = timezone.now()
-    
-    @transition(field=status, source=['DRAFT', 'SUBMITTED', 'IN_PROGRESS', 'PENDING_INFO'], target='CANCELLED')
-    def cancel(self):
-        """Cancel the case."""
-        pass
+
+    @transition(field=status, source=Status.COMPLETED, target=Status.PAID)
+    def mark_paid(self):
+        """Transition case from COMPLETED to PAID."""
+
+    @transition(
+        field=status,
+        source=[Status.SUBMITTED, Status.APPROVED, Status.COMPLETED, Status.PAID],
+        target=Status.REOPENED,
+    )
+    def reopen(self):
+        """Transition case to REOPENED."""
 
 
 class CaseSubmission(TimeStampedModel):

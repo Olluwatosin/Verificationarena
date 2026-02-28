@@ -22,7 +22,7 @@ def check_sla_deadlines():
     overdue_qs = Case.objects.filter(
         sla_deadline__lt=now,
         is_overdue=False,
-    ).exclude(status__in=['COMPLETED', 'PAID'])
+    ).exclude(status__in=[Case.Status.COMPLETED, Case.Status.PAID])
 
     case_ids = list(overdue_qs.values_list('id', flat=True))
     updated_count = overdue_qs.update(is_overdue=True)

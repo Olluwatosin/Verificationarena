@@ -22,6 +22,10 @@ class VerificationType(TimeStampedModel):
         default=72,
         help_text="Default SLA in hours for this verification type"
     )
+    sla_days = models.PositiveIntegerField(
+        default=3,
+        help_text="Default SLA in days for this verification type"
+    )
     is_active = models.BooleanField(default=True)
     
     # Indexed for fast lookups
