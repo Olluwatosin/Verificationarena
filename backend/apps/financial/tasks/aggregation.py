@@ -9,7 +9,8 @@ from celery import shared_task
 from django.db.models import Count, Sum
 from django.utils import timezone
 
-from apps.financial.models import FinancialSummary, PaymentAuditLog
+from apps.cases.models import Case
+from apps.financial.models import FinancialSummary
 
 
 @shared_task(name='apps.financial.tasks.aggregate_financial_data')
@@ -24,14 +25,16 @@ def aggregate_financial_data():
     year = now.year
     month = now.month
 
-    monthly_logs = PaymentAuditLog.objects.filter(
-        created_at__year=year,
-        created_at__month=month,
+    monthly_cases = Case.objects.filter(
+        is_deleted=False,
+        payment_status='PAID',
+        paid_at__year=year,
+        paid_at__month=month,
     )
 
-    grouped = monthly_logs.values('company_id').annotate(
+    grouped = monthly_cases.values('company_id').annotate(
         transaction_count=Count('id'),
-        total_amount=Sum('amount'),
+        total_amount=Sum('payment_amount'),
     )
 
     processed = 0

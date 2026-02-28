@@ -1,96 +1,50 @@
-"""
-apps/financial/models.py
-
-Financial tracking, payment logs, and aggregate summaries.
-"""
+"""Financial tracking, payment audit logs, and aggregate summaries."""
 
 from django.db import models
+
 from apps.core.models import TimeStampedModel
 
 
 class PaymentAuditLog(TimeStampedModel):
-    """
-    Audit trail for all payment-related activities.
+    """Audit trail for all payment changes."""
 
-    Tenant-scoped: Linked to case which is tenant-scoped.
-    """
+    class Action(models.TextChoices):
+        SET = 'set', 'Set'
+        EDITED = 'edited', 'Edited'
+        MARKED_PAID = 'marked_paid', 'Marked Paid'
 
+    changed_by = models.ForeignKey(
+        'users.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name='payment_audit_actions',
+    )
     company = models.ForeignKey(
         'companies.Company',
         on_delete=models.CASCADE,
-        related_name='payment_logs'
+        related_name='payment_logs',
     )
     case = models.ForeignKey(
         'cases.Case',
         on_delete=models.CASCADE,
         related_name='payment_logs',
-        null=True,
-        blank=True
     )
-
-    transaction_id = models.CharField(max_length=100, unique=True, db_index=True)
-    transaction_type = models.CharField(
-        max_length=50,
-        choices=[
-            ('PAYMENT', 'Payment'),
-            ('REFUND', 'Refund'),
-            ('ADJUSTMENT', 'Adjustment'),
-            ('CREDIT', 'Credit'),
-        ]
-    )
-
-    amount = models.DecimalField(max_digits=10, decimal_places=2)
-    currency = models.CharField(max_length=3, default='USD')
-
-    payment_method = models.CharField(
-        max_length=50,
-        choices=[
-            ('CARD', 'Credit/Debit Card'),
-            ('BANK_TRANSFER', 'Bank Transfer'),
-            ('WALLET', 'Digital Wallet'),
-            ('CASH', 'Cash'),
-            ('OTHER', 'Other'),
-        ]
-    )
-
-    status = models.CharField(
-        max_length=50,
-        choices=[
-            ('PENDING', 'Pending'),
-            ('COMPLETED', 'Completed'),
-            ('FAILED', 'Failed'),
-            ('CANCELLED', 'Cancelled'),
-            ('REFUNDED', 'Refunded'),
-        ]
-    )
-
-    payment_reference = models.CharField(max_length=255, blank=True)
-    external_reference = models.CharField(max_length=255, blank=True)
-
-    description = models.TextField(blank=True)
-    processed_by = models.ForeignKey(
-        'users.User',
-        on_delete=models.SET_NULL,
-        null=True,
-        related_name='processed_payments'
-    )
-    processed_at = models.DateTimeField(null=True, blank=True)
-
-    metadata = models.JSONField(default=dict, blank=True)
+    old_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    new_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    action = models.CharField(max_length=20, choices=Action.choices, db_index=True)
+    timestamp = models.DateTimeField(auto_now_add=True, db_index=True)
 
     class Meta:
         verbose_name_plural = 'Payment Audit Logs'
         indexes = [
-            models.Index(fields=['company', 'created_at']),
-            models.Index(fields=['company', 'status']),
-            models.Index(fields=['case']),
-            models.Index(fields=['transaction_id']),
-            models.Index(fields=['transaction_type']),
-            models.Index(fields=['status']),
+            models.Index(fields=['company', 'timestamp']),
+            models.Index(fields=['company', 'action']),
+            models.Index(fields=['case', 'timestamp']),
+            models.Index(fields=['changed_by', 'timestamp']),
         ]
 
     def __str__(self):
-        return f"{self.transaction_id} - {self.amount} {self.currency}"
+        return f"{self.case.case_id} - {self.action}"
 
 
 class FinancialSummary(TimeStampedModel):

@@ -1,5 +1,15 @@
-"""apps/financial/urls.py"""
-from django.urls import path
+"""URL routing for financial API."""
+
+from django.urls import include, path
+from rest_framework.routers import DefaultRouter
+
+from apps.financial.views import PaymentAuditLogViewSet
 
 app_name = 'financial'
-urlpatterns = []
+
+router = DefaultRouter()
+router.register(r'', PaymentAuditLogViewSet, basename='financial')
+
+urlpatterns = [
+    path('', include(router.urls)),
+]

@@ -74,6 +74,20 @@ class Case(TimeStampedModel):
     sla_deadline = models.DateTimeField(null=True, blank=True, db_index=True)
     is_overdue = models.BooleanField(default=False)
     completed_at = models.DateTimeField(null=True, blank=True)
+
+    # Financial tracking
+    payment_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    payment_status = models.CharField(
+        max_length=20,
+        choices=[
+            ('UNSET', 'Unset'),
+            ('PENDING', 'Pending'),
+            ('PAID', 'Paid'),
+        ],
+        default='UNSET',
+        db_index=True,
+    )
+    paid_at = models.DateTimeField(null=True, blank=True, db_index=True)
     
     # Priority
     priority = models.CharField(
@@ -105,6 +119,7 @@ class Case(TimeStampedModel):
             models.Index(fields=['company', 'sla_deadline']),
             models.Index(fields=['company', 'created_at']),
             models.Index(fields=['assigned_to', 'status']),
+            models.Index(fields=['company', 'payment_status']),
             models.Index(fields=['requesting_organization']),
             models.Index(fields=['is_deleted']),
             GinIndex(fields=['search_vector'], name='cases_case_search_gin'),

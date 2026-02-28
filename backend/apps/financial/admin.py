@@ -11,32 +11,22 @@ from .models import PaymentAuditLog, FinancialSummary
 @admin.register(PaymentAuditLog)
 class PaymentAuditLogAdmin(admin.ModelAdmin):
     """Admin interface for PaymentAuditLog model."""
-    list_display = ['transaction_id', 'company', 'transaction_type', 'amount', 'currency', 'status', 'created_at']
-    list_filter = ['transaction_type', 'status', 'payment_method', 'company', 'created_at']
-    search_fields = ['transaction_id', 'payment_reference', 'external_reference', 'company__name']
-    readonly_fields = ['id', 'created_at', 'updated_at', 'processed_at']
-    autocomplete_fields = ['company', 'case', 'processed_by']
-    date_hierarchy = 'created_at'
+    list_display = ['case', 'company', 'changed_by', 'old_amount', 'new_amount', 'action', 'timestamp']
+    list_filter = ['action', 'company', 'timestamp']
+    search_fields = ['case__case_id', 'changed_by__email', 'company__name']
+    readonly_fields = ['id', 'created_at', 'updated_at', 'timestamp']
+    autocomplete_fields = ['company', 'case', 'changed_by']
+    date_hierarchy = 'timestamp'
     
     fieldsets = (
-        ('Transaction Information', {
-            'fields': ('transaction_id', 'company', 'case', 'transaction_type')
+        ('Payment Change', {
+            'fields': ('company', 'case', 'changed_by', 'action')
         }),
-        ('Amount', {
-            'fields': ('amount', 'currency')
+        ('Amounts', {
+            'fields': ('old_amount', 'new_amount'),
         }),
-        ('Payment Details', {
-            'fields': ('payment_method', 'status', 'payment_reference', 'external_reference')
-        }),
-        ('Processing', {
-            'fields': ('processed_by', 'processed_at', 'description')
-        }),
-        ('Metadata', {
-            'fields': ('metadata',),
-            'classes': ('collapse',)
-        }),
-        ('Timestamps', {
-            'fields': ('id', 'created_at', 'updated_at'),
+        ('System', {
+            'fields': ('id', 'timestamp', 'created_at', 'updated_at'),
             'classes': ('collapse',)
         }),
     )
