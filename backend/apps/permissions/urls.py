@@ -1,5 +1,16 @@
-"""apps/permissions/urls.py"""
-from django.urls import path
+"""
+apps/permissions/urls.py
 
-app_name = 'permissions'
-urlpatterns = []
+URL routing for permissions API.
+"""
+
+from django.urls import path, include
+from rest_framework.routers import DefaultRouter
+from apps.permissions.views import UserCompanyPermissionViewSet
+
+router = DefaultRouter()
+router.register(r'permissions', UserCompanyPermissionViewSet, basename='permission')
+
+urlpatterns = [
+    path('', include(router.urls)),
+]

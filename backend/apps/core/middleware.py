@@ -5,6 +5,7 @@ Multi-tenancy middleware for VeriFlow.
 Enforces company-scoped data access on every request.
 """
 
+import threading
 from django.utils.deprecation import MiddlewareMixin
 from django.http import JsonResponse
 from rest_framework_simplejwt.authentication import JWTAuthentication
@@ -12,6 +13,19 @@ from rest_framework.exceptions import AuthenticationFailed
 import logging
 
 logger = logging.getLogger(__name__)
+
+# Thread-local storage for current user
+_thread_locals = threading.local()
+
+
+def get_current_user():
+    """Get the current user from thread-local storage."""
+    return getattr(_thread_locals, 'user', None)
+
+
+def set_current_user(user):
+    """Set the current user in thread-local storage."""
+    _thread_locals.user = user
 
 
 class CompanyScopingMiddleware(MiddlewareMixin):
@@ -58,6 +72,22 @@ class CompanyScopingMiddleware(MiddlewareMixin):
         request.is_superuser_request = False
         
         return None
+    
+    def process_view(self, request, view_func, view_args, view_kwargs):
+        """
+        Store current user in thread-local storage for audit logging.
+        Runs after authentication.
+        """
+        if hasattr(request, 'user') and request.user.is_authenticated:
+            set_current_user(request.user)
+        return None
+    
+    def process_response(self, request, response):
+        """
+        Clear thread-local storage after request.
+        """
+        set_current_user(None)
+        return response
     
     def _is_exempt_path(self, path):
         """

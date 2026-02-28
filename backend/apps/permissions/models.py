@@ -5,16 +5,29 @@ Permission models for role-based access control.
 """
 
 from django.db import models
-from django.contrib.auth import get_user_model
 from apps.core.models import TimeStampedModel
 
 
 class UserCompanyPermission(TimeStampedModel):
     """
     User permissions within a specific company context.
-    
+
     Tenant-scoped: Defines what a user can do within their company.
     """
+
+    FEATURE_FLAG_FIELDS = (
+        'can_view_financial',
+        'can_set_payment',
+        'can_mark_paid',
+        'can_export_financial',
+        'can_assign_case',
+        'can_approve_submission',
+        'can_generate_report',
+        'can_reopen_case',
+    )
+    TRACKED_FIELDS = ('role', *FEATURE_FLAG_FIELDS, 'is_active')
+    OVERRIDE_ROLES = ('CEO',)
+
     user = models.ForeignKey(
         'users.User',
         on_delete=models.CASCADE,
@@ -28,26 +41,30 @@ class UserCompanyPermission(TimeStampedModel):
     role = models.CharField(
         max_length=50,
         choices=[
+            ('CEO', 'Chief Executive Officer'),
             ('ADMIN', 'Administrator'),
             ('MANAGER', 'Manager'),
             ('AGENT', 'Agent'),
             ('VIEWER', 'Viewer'),
         ]
     )
-    
-    # Granular permissions
-    can_create_cases = models.BooleanField(default=False)
-    can_edit_cases = models.BooleanField(default=False)
-    can_delete_cases = models.BooleanField(default=False)
-    can_assign_cases = models.BooleanField(default=False)
+
+    # Feature flags - Financial permissions
     can_view_financial = models.BooleanField(default=False)
-    can_manage_users = models.BooleanField(default=False)
-    can_view_reports = models.BooleanField(default=False)
-    can_export_data = models.BooleanField(default=False)
-    
+    can_set_payment = models.BooleanField(default=False)
+    can_mark_paid = models.BooleanField(default=False)
+    can_export_financial = models.BooleanField(default=False)
+
+    # Feature flags - Case permissions
+    can_assign_case = models.BooleanField(default=False)
+    can_approve_submission = models.BooleanField(default=False)
+    can_reopen_case = models.BooleanField(default=False)
+
+    # Feature flags - Report permissions
+    can_generate_report = models.BooleanField(default=False)
+
     is_active = models.BooleanField(default=True)
-    
-    # Indexed for fast permission checks
+
     class Meta:
         verbose_name_plural = 'User Company Permissions'
         unique_together = [['user', 'company']]
@@ -56,6 +73,119 @@ class UserCompanyPermission(TimeStampedModel):
             models.Index(fields=['company', 'role']),
             models.Index(fields=['company', 'is_active']),
         ]
-    
+
     def __str__(self):
         return f"{self.user.email} - {self.role} @ {self.company.name}"
+
+    @classmethod
+    def get_active_for_request(cls, request):
+        """
+        Fetch request user's active permission record in request company scope.
+
+        Args:
+            request: Django request object
+
+        Returns:
+            UserCompanyPermission | None: Permission object or None if not found/scoped.
+        """
+        if not request.user or not request.user.is_authenticated:
+            return None
+        if not hasattr(request, 'company_id') or not request.company_id:
+            return None
+
+        return cls.objects.filter(
+            user=request.user,
+            company_id=request.company_id,
+            is_active=True,
+        ).first()
+
+    def has_permission(self, permission_name):
+        """
+        Check if user has a specific permission.
+        CEO role bypasses all feature flag checks.
+        """
+        if not self.is_active:
+            return False
+        if self.role in self.OVERRIDE_ROLES:
+            return True
+        if permission_name not in self.FEATURE_FLAG_FIELDS:
+            return False
+
+        return bool(getattr(self, permission_name, False))
+
+    def _snapshot(self):
+        """Return tracked fields used for change detection."""
+        return {field: getattr(self, field) for field in self.TRACKED_FIELDS}
+
+    def _build_change_description(self, changes):
+        """Build human-readable change summary for AuditLog."""
+        return '; '.join(
+            f"{field}: {vals['old']} -> {vals['new']}"
+            for field, vals in changes.items()
+        )
+
+    def _write_audit_log(self, action, old_value, new_value, description):
+        """Write permission change to AuditLog."""
+        from apps.audit.models import AuditLog
+        from apps.core.middleware import get_current_user
+
+        actor = get_current_user() or self.user
+
+        AuditLog.objects.create(
+            company=self.company,
+            user=actor,
+            action=action,
+            entity_type='UserCompanyPermission',
+            entity_id=str(self.pk),
+            old_value=old_value,
+            new_value=new_value,
+            description=description,
+        )
+
+    def save(self, *args, **kwargs):
+        """Override save to log all permission changes to AuditLog."""
+        is_create = self._state.adding
+        old_state = None
+
+        if not is_create:
+            existing = UserCompanyPermission.objects.filter(pk=self.pk).first()
+            if existing:
+                old_state = existing._snapshot()
+
+        super().save(*args, **kwargs)
+
+        new_state = self._snapshot()
+        if is_create:
+            self._write_audit_log(
+                action='CREATE',
+                old_value=None,
+                new_value=new_state,
+                description='Created permission profile',
+            )
+            return
+
+        if old_state is None or old_state == new_state:
+            return
+
+        changes = {
+            field: {'old': old_state[field], 'new': new_state[field]}
+            for field in self.TRACKED_FIELDS
+            if old_state[field] != new_state[field]
+        }
+        self._write_audit_log(
+            action='UPDATE',
+            old_value={field: vals['old'] for field, vals in changes.items()},
+            new_value={field: vals['new'] for field, vals in changes.items()},
+            description=self._build_change_description(changes),
+        )
+
+    def delete(self, *args, **kwargs):
+        """Override delete to log permission deletion to AuditLog."""
+        old_state = self._snapshot()
+        self._write_audit_log(
+            action='DELETE',
+            old_value=old_state,
+            new_value=None,
+            description='Deleted permission profile',
+        )
+        super().delete(*args, **kwargs)
