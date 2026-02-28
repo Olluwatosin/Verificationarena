@@ -1,0 +1,6 @@
+-r base.txt
+
+# Development tools
+django-debug-toolbar==4.3.0
+ipython==8.23.0
+faker==24.4.0
