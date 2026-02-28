@@ -3,6 +3,6 @@
 Notification-related Celery tasks.
 """
 
-from .delivery import send_sla_breach_notification
+from .delivery import send_notification, send_sla_breach_notification
 
-__all__ = ('send_sla_breach_notification',)
+__all__ = ('send_notification', 'send_sla_breach_notification')

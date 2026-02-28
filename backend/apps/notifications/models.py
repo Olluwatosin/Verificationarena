@@ -1,7 +1,7 @@
 """
 apps/notifications/models.py
 
-Notification tracking and logging.
+Notification tracking and in-app delivery logs.
 """
 
 from django.db import models
@@ -10,10 +10,18 @@ from apps.core.models import TimeStampedModel
 
 class NotificationLog(TimeStampedModel):
     """
-    Tracks all notifications sent by the system.
-    
-    Tenant-scoped: Notifications are company-specific.
+    In-app notification record for a company-scoped recipient.
     """
+
+    class NotificationType(models.TextChoices):
+        CASE_ASSIGNED = 'case_assigned', 'Case Assigned'
+        CASE_STATUS_CHANGED = 'case_status_changed', 'Case Status Changed'
+        SLA_BREACH = 'sla_breach', 'SLA Breach'
+        SLA_WARNING = 'sla_warning', 'SLA Warning'
+        PAYMENT_MARKED_PAID = 'payment_marked_paid', 'Payment Marked Paid'
+        PERMISSION_CHANGED = 'permission_changed', 'Permission Changed'
+        REPORT_READY = 'report_ready', 'Report Ready'
+
     company = models.ForeignKey(
         'companies.Company',
         on_delete=models.CASCADE,
@@ -25,70 +33,26 @@ class NotificationLog(TimeStampedModel):
         null=True,
         related_name='received_notifications'
     )
-    
-    # Notification details
+
     notification_type = models.CharField(
         max_length=50,
-        choices=[
-            ('EMAIL', 'Email'),
-            ('SMS', 'SMS'),
-            ('IN_APP', 'In-App'),
-            ('PUSH', 'Push Notification'),
-        ]
+        choices=NotificationType.choices,
+        db_index=True,
     )
-    
-    # Content
-    subject = models.CharField(max_length=255)
+    title = models.CharField(max_length=255)
     message = models.TextField()
-    
-    # Delivery details
-    recipient_email = models.EmailField(blank=True)
-    recipient_phone = models.CharField(max_length=20, blank=True)
-    
-    # Status
-    status = models.CharField(
-        max_length=50,
-        choices=[
-            ('PENDING', 'Pending'),
-            ('SENT', 'Sent'),
-            ('DELIVERED', 'Delivered'),
-            ('FAILED', 'Failed'),
-            ('BOUNCED', 'Bounced'),
-        ],
-        default='PENDING'
-    )
-    
-    # Timestamps
-    sent_at = models.DateTimeField(null=True, blank=True)
-    delivered_at = models.DateTimeField(null=True, blank=True)
-    read_at = models.DateTimeField(null=True, blank=True)
-    
-    # Related entity
-    related_case = models.ForeignKey(
-        'cases.Case',
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name='notifications'
-    )
-    
-    # Error tracking
-    error_message = models.TextField(blank=True)
-    retry_count = models.IntegerField(default=0)
-    
-    # Metadata
+    is_read = models.BooleanField(default=False, db_index=True)
     metadata = models.JSONField(default=dict, blank=True)
-    
-    # Indexed for fast notification queries
+
     class Meta:
         verbose_name_plural = 'Notification Logs'
         indexes = [
             models.Index(fields=['company', 'created_at']),
-            models.Index(fields=['company', 'status']),
             models.Index(fields=['recipient', 'created_at']),
-            models.Index(fields=['notification_type', 'status']),
-            models.Index(fields=['related_case']),
+            models.Index(fields=['recipient', 'is_read', 'created_at']),
+            models.Index(fields=['notification_type', 'created_at']),
         ]
-    
+
     def __str__(self):
-        return f"{self.notification_type} to {self.recipient_email} - {self.status}"
+        recipient = self.recipient.email if self.recipient else 'unknown'
+        return f"{self.notification_type} to {recipient}"

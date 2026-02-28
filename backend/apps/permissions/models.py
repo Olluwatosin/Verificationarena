@@ -142,6 +142,26 @@ class UserCompanyPermission(TimeStampedModel):
             description=description,
         )
 
+    def _send_permission_changed_notification(self, description):
+        """Notify affected user that their permissions changed."""
+        try:
+            from apps.notifications.models import NotificationLog
+            from apps.notifications.services import NotificationService
+
+            NotificationService.send(
+                notification_type=NotificationLog.NotificationType.PERMISSION_CHANGED,
+                recipient=self.user,
+                context={
+                    'title': 'Your permissions were updated',
+                    'message': description,
+                    'role': self.role,
+                    'is_active': self.is_active,
+                },
+            )
+        except Exception:
+            # Notification failures should not block permission persistence.
+            return
+
     def save(self, *args, **kwargs):
         """Override save to log all permission changes to AuditLog."""
         is_create = self._state.adding
@@ -162,6 +182,7 @@ class UserCompanyPermission(TimeStampedModel):
                 new_value=new_state,
                 description='Created permission profile',
             )
+            self._send_permission_changed_notification('Your permission profile was created.')
             return
 
         if old_state is None or old_state == new_state:
@@ -178,10 +199,14 @@ class UserCompanyPermission(TimeStampedModel):
             new_value={field: vals['new'] for field, vals in changes.items()},
             description=self._build_change_description(changes),
         )
+        self._send_permission_changed_notification(
+            f"Your permissions changed: {self._build_change_description(changes)}"
+        )
 
     def delete(self, *args, **kwargs):
         """Override delete to log permission deletion to AuditLog."""
         old_state = self._snapshot()
+        self._send_permission_changed_notification('Your permission profile was removed.')
         self._write_audit_log(
             action='DELETE',
             old_value=old_state,

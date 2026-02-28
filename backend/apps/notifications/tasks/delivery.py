@@ -1,49 +1,137 @@
-"""apps/notifications/tasks/delivery.py
+"""Asynchronous notification delivery tasks."""
 
-Asynchronous notification delivery tasks.
-"""
-
+from django.conf import settings
+from django.core.mail import EmailMultiAlternatives
+from django.template.loader import render_to_string
+from django.utils.html import strip_tags
 from celery import shared_task
-from django.utils import timezone
 
 from apps.cases.models import Case
 from apps.notifications.models import NotificationLog
+from apps.permissions.models import UserCompanyPermission
+from apps.users.models import User
+
+
+DEFAULT_TITLES = {
+    NotificationLog.NotificationType.CASE_ASSIGNED: 'New case assigned',
+    NotificationLog.NotificationType.CASE_STATUS_CHANGED: 'Case status updated',
+    NotificationLog.NotificationType.SLA_BREACH: 'SLA breach alert',
+    NotificationLog.NotificationType.SLA_WARNING: 'SLA warning',
+    NotificationLog.NotificationType.PAYMENT_MARKED_PAID: 'Payment marked as paid',
+    NotificationLog.NotificationType.PERMISSION_CHANGED: 'Permissions updated',
+    NotificationLog.NotificationType.REPORT_READY: 'Report is ready',
+}
+
+
+def _render_notification_content(notification_type, context):
+    """Resolve title/message for a notification payload."""
+    title = context.get('title') or DEFAULT_TITLES.get(notification_type, 'Notification')
+    message = context.get('message') or context.get('body') or ''
+    if not message:
+        message = 'You have a new notification in VeriFlow.'
+    return title, message
+
+
+def _send_email(notification_type, recipient, title, message, context):
+    """Send HTML + plain-text email using Django email backend abstraction."""
+    if not recipient.email:
+        return {'email_sent': False, 'reason': 'recipient_has_no_email'}
+
+    template_name = f'notifications/{notification_type}.html'
+    template_context = {
+        'recipient': recipient,
+        'title': title,
+        'message': message,
+        'context': context,
+    }
+    html_content = render_to_string(template_name, template_context)
+    text_content = strip_tags(html_content)
+
+    from_email = getattr(settings, 'DEFAULT_FROM_EMAIL', 'noreply@veriflow.local')
+    email = EmailMultiAlternatives(
+        subject=title,
+        body=text_content,
+        from_email=from_email,
+        to=[recipient.email],
+    )
+    email.attach_alternative(html_content, 'text/html')
+    email.send(fail_silently=False)
+    return {'email_sent': True}
+
+
+@shared_task(name='apps.notifications.tasks.send_notification')
+def send_notification(notification_type, recipient_id, company_id, context=None):
+    """
+    Create in-app notification and send email in one async task.
+
+    Args:
+        notification_type (str): Notification type enum value
+        recipient_id (str): Recipient user UUID
+        company_id (str): Company UUID scope
+        context (dict): Additional render metadata
+    """
+    context = context or {}
+    recipient = User.objects.filter(id=recipient_id, company_id=company_id, is_active=True).first()
+    if recipient is None:
+        return {'status': 'skipped', 'reason': 'recipient_not_found_or_outside_company_scope'}
+
+    title, message = _render_notification_content(notification_type, context)
+
+    metadata = dict(context)
+    notification_log = NotificationLog.objects.create(
+        recipient=recipient,
+        company_id=company_id,
+        notification_type=notification_type,
+        title=title,
+        message=message,
+        is_read=False,
+        metadata=metadata,
+    )
+
+    try:
+        email_result = _send_email(notification_type, recipient, title, message, context)
+        metadata.update(email_result)
+    except Exception as exc:
+        metadata.update({'email_sent': False, 'email_error': str(exc)})
+
+    notification_log.metadata = metadata
+    notification_log.save(update_fields=['metadata', 'updated_at'])
+
+    return {
+        'status': 'sent',
+        'notification_id': str(notification_log.id),
+        'recipient_id': str(recipient.id),
+    }
 
 
 @shared_task(name='apps.notifications.tasks.send_sla_breach_notification')
 def send_sla_breach_notification(case_ids):
     """
-    Create SLA breach notifications for overdue cases.
-
-    Args:
-        case_ids (list[str]): Case UUID values.
-
-    Returns:
-        dict: Notification creation counters.
+    Notify operations managers and CEOs when cases breach SLA.
     """
     cases = Case.objects.filter(id__in=case_ids).select_related('company', 'assigned_to')
-
     created = 0
-    for case in cases:
-        recipient = case.assigned_to
-        NotificationLog.objects.create(
-            company=case.company,
-            recipient=recipient,
-            notification_type='IN_APP',
-            subject=f'SLA breach for case {case.case_id}',
-            message=(
-                f'Case {case.case_id} has breached SLA deadline '
-                f'({case.sla_deadline.isoformat() if case.sla_deadline else "N/A"}).'
-            ),
-            recipient_email=recipient.email if recipient else '',
-            status='SENT',
-            sent_at=timezone.now(),
-            related_case=case,
-            metadata={'event': 'SLA_BREACH'},
-        )
-        created += 1
 
-    return {
-        'case_count': len(case_ids),
-        'notifications_created': created,
-    }
+    for case in cases:
+        permission_rows = UserCompanyPermission.objects.filter(
+            company=case.company,
+            role__in=['MANAGER', 'CEO'],
+            is_active=True,
+        ).select_related('user')
+
+        for perm in permission_rows:
+            result = send_notification.delay(
+                notification_type=NotificationLog.NotificationType.SLA_BREACH,
+                recipient_id=str(perm.user_id),
+                company_id=str(case.company_id),
+                context={
+                    'title': f'SLA breach: {case.case_id}',
+                    'message': f'Case {case.case_id} has breached its SLA deadline.',
+                    'case_id': case.case_id,
+                    'sla_deadline': case.sla_deadline.isoformat() if case.sla_deadline else None,
+                },
+            )
+            if result:
+                created += 1
+
+    return {'case_count': len(case_ids), 'notifications_enqueued': created}
