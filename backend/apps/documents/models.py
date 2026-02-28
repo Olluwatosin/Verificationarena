@@ -1,50 +1,58 @@
 """
 apps/documents/models.py
 
-Document storage and management for cases.
+Document storage models for the Documents app.
+Handles company-scoped case attachments with secure retrieval metadata.
 """
 
 from django.db import models
+
 from apps.core.models import TimeStampedModel
 
 
 class Document(TimeStampedModel):
     """
-    Documents attached to cases.
-    
-    Tenant-scoped: Linked to case which is tenant-scoped.
+    Company-scoped document attached to a verification case.
+
+    Responsibilities:
+    - Stores uploaded evidence/report files
+    - Persists normalized file metadata used for validation and downloads
+    - Enforces tenant isolation via company foreign key
     """
+    company = models.ForeignKey(
+        'companies.Company',
+        on_delete=models.CASCADE,
+        related_name='documents',
+    )
     case = models.ForeignKey(
         'cases.Case',
         on_delete=models.CASCADE,
-        related_name='documents'
+        related_name='documents',
     )
     uploaded_by = models.ForeignKey(
         'users.User',
         on_delete=models.SET_NULL,
         null=True,
-        related_name='uploaded_documents'
+        related_name='uploaded_documents',
     )
-    
-    # Document details
+
+    # Document details.
     file = models.FileField(upload_to='case_documents/%Y/%m/%d/')
     file_name = models.CharField(max_length=255)
-    file_size = models.BigIntegerField(help_text="File size in bytes")
+    file_size = models.BigIntegerField(help_text='File size in bytes')
     file_type = models.CharField(max_length=100)
-    
-    # Document classification
+
+    # Document classification for frontend filtering and workflow handling.
     document_type = models.CharField(
         max_length=50,
         choices=[
-            ('ID', 'Identification'),
-            ('CERTIFICATE', 'Certificate'),
-            ('TRANSCRIPT', 'Transcript'),
-            ('REFERENCE', 'Reference Letter'),
-            ('EMPLOYMENT', 'Employment Document'),
-            ('OTHER', 'Other'),
+            ('client_doc', 'Client Document'),
+            ('evidence', 'Evidence'),
+            ('signed_confirmation', 'Signed Confirmation'),
+            ('report', 'Report'),
         ]
     )
-    
+
     # Metadata
     description = models.TextField(blank=True)
     is_verified = models.BooleanField(default=False)
@@ -54,22 +62,25 @@ class Document(TimeStampedModel):
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name='verified_documents'
+        related_name='verified_documents',
     )
-    
+
     # Soft delete
     is_deleted = models.BooleanField(default=False)
     deleted_at = models.DateTimeField(null=True, blank=True)
-    
-    # Indexed for fast case document queries
+
+    # Indexed for fast company-scoped and case-scoped document retrieval.
     class Meta:
         verbose_name_plural = 'Documents'
         indexes = [
+            models.Index(fields=['company']),
+            models.Index(fields=['company', 'created_at']),
+            models.Index(fields=['company', 'document_type']),
             models.Index(fields=['case', 'created_at']),
             models.Index(fields=['case', 'document_type']),
             models.Index(fields=['uploaded_by']),
             models.Index(fields=['is_deleted']),
         ]
-    
+
     def __str__(self):
         return f"{self.file_name} - {self.case.case_id}"

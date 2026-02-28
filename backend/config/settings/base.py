@@ -180,6 +180,34 @@ EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='')
 EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
 DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='noreply@veriflow.local')
 
+# Document Storage Configuration
+DJANGO_STORAGE_BACKEND = config('DJANGO_STORAGE_BACKEND', default='local')
+DOCUMENT_MAX_FILE_SIZE_MB = config('DOCUMENT_MAX_FILE_SIZE_MB', default=10, cast=int)
+DOCUMENT_SIGNED_URL_TTL_SECONDS = config('DOCUMENT_SIGNED_URL_TTL_SECONDS', default=3600, cast=int)
+DOCUMENT_ALLOWED_MIME_TYPES = config(
+    'DOCUMENT_ALLOWED_MIME_TYPES',
+    default=(
+        'application/pdf,'
+        'image/png,'
+        'image/jpeg,'
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    ),
+).split(',')
+
+if DJANGO_STORAGE_BACKEND == 's3':
+    INSTALLED_APPS += ['storages']
+    DEFAULT_FILE_STORAGE = 'storages.backends.s3boto3.S3Boto3Storage'
+    AWS_ACCESS_KEY_ID = config('AWS_ACCESS_KEY_ID', default='')
+    AWS_SECRET_ACCESS_KEY = config('AWS_SECRET_ACCESS_KEY', default='')
+    AWS_STORAGE_BUCKET_NAME = config('AWS_STORAGE_BUCKET_NAME', default='')
+    AWS_S3_REGION_NAME = config('AWS_S3_REGION_NAME', default='eu-west-1')
+    AWS_S3_SIGNATURE_VERSION = config('AWS_S3_SIGNATURE_VERSION', default='s3v4')
+    AWS_DEFAULT_ACL = None
+    AWS_QUERYSTRING_AUTH = True
+    AWS_QUERYSTRING_EXPIRE = DOCUMENT_SIGNED_URL_TTL_SECONDS
+    AWS_S3_FILE_OVERWRITE = False
+    AWS_LOCATION = config('AWS_LOCATION', default='')
+
 # Celery Configuration
 
 CELERY_BROKER_URL = config('CELERY_BROKER_URL', default='redis://redis:6379/0')
