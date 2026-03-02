@@ -70,8 +70,33 @@ export const CaseDetailPage = () => {
                   <p className="font-medium text-gray-900">{case_.subject_phone}</p>
                 </div>
               </div>
+              {case_.subject_state && (
+                <div>
+                  <p className="text-sm text-gray-600">Location</p>
+                  <p className="font-medium text-gray-900">
+                    {case_.subject_state}{case_.subject_country && `, ${case_.subject_country}`}
+                  </p>
+                </div>
+              )}
+              <div>
+                <p className="text-sm text-gray-600">Verification Mode</p>
+                <span className={`inline-block px-2 py-1 text-xs font-medium rounded-full mt-1 ${
+                  case_.verification_mode === 'ONLINE' 
+                    ? 'bg-green-100 text-green-800' 
+                    : 'bg-purple-100 text-purple-800'
+                }`}>
+                  {case_.verification_mode}
+                </span>
+              </div>
             </div>
           </div>
+
+          {case_.remarks && (
+            <div className="bg-white p-6 rounded-lg shadow">
+              <h2 className="text-lg font-semibold text-gray-900 mb-4">Remarks</h2>
+              <p className="text-gray-700 whitespace-pre-wrap">{case_.remarks}</p>
+            </div>
+          )}
 
           <div className="bg-white p-6 rounded-lg shadow">
             <h2 className="text-lg font-semibold text-gray-900 mb-4">Case Timeline</h2>

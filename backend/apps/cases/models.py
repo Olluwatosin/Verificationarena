@@ -44,6 +44,19 @@ class Case(TimeStampedModel):
     subject_name = models.CharField(max_length=255)
     subject_email = models.EmailField(blank=True)
     subject_phone = models.CharField(max_length=20, blank=True)
+    subject_country = models.CharField(max_length=100, blank=True)
+    subject_state = models.CharField(max_length=100, blank=True)
+    
+    # Verification mode
+    class VerificationMode(models.TextChoices):
+        ONLINE = 'ONLINE', 'Online'
+        ONSITE = 'ONSITE', 'Onsite (Physical)'
+    
+    verification_mode = models.CharField(
+        max_length=20,
+        choices=VerificationMode.choices,
+        default=VerificationMode.ONLINE
+    )
     
     class Status(models.TextChoices):
         NEW = 'NEW', 'New'
@@ -104,6 +117,7 @@ class Case(TimeStampedModel):
     
     # Notes
     notes = models.TextField(blank=True)
+    remarks = models.TextField(blank=True, help_text='Additional remarks or observations')
     
     # Soft delete
     is_deleted = models.BooleanField(default=False)

@@ -4,9 +4,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useCases } from '../api/hooks';
+import { useAuthStore } from '../store';
 import { StatusBadge } from '../components/StatusBadge';
 import { SLAIndicator } from '../components/SLAIndicator';
-import { Search, Filter } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { formatDate } from '../utils/helpers';
 
 export const CasesPage = () => {
@@ -17,6 +18,10 @@ export const CasesPage = () => {
     search, 
     status: statusFilter || undefined 
   });
+  const { permissions } = useAuthStore();
+
+  // Only CEO can create cases
+  const canCreateCase = permissions?.role === 'CEO';
 
   if (isLoading) {
     return <div className="p-6">Loading cases...</div>;
@@ -26,9 +31,11 @@ export const CasesPage = () => {
     <div className="p-6 space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-gray-900">Cases</h1>
-        <button className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
-          New Case
-        </button>
+        {canCreateCase && (
+          <button className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+            New Case
+          </button>
+        )}
       </div>
 
       {/* Filters */}
@@ -69,6 +76,8 @@ export const CasesPage = () => {
             <tr>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Case ID</th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Subject</th>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Location</th>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Mode</th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Type</th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">SLA</th>
@@ -89,6 +98,21 @@ export const CasesPage = () => {
                     <p className="text-sm font-medium text-gray-900">{case_.subject_name}</p>
                     <p className="text-xs text-gray-500">{case_.subject_email}</p>
                   </div>
+                </td>
+                <td className="px-6 py-4">
+                  <div className="text-sm text-gray-900">
+                    {case_.subject_state && <p>{case_.subject_state}</p>}
+                    {case_.subject_country && <p className="text-xs text-gray-500">{case_.subject_country}</p>}
+                  </div>
+                </td>
+                <td className="px-6 py-4">
+                  <span className={`px-2 py-1 text-xs font-medium rounded-full ${
+                    case_.verification_mode === 'ONLINE' 
+                      ? 'bg-green-100 text-green-800' 
+                      : 'bg-purple-100 text-purple-800'
+                  }`}>
+                    {case_.verification_mode}
+                  </span>
                 </td>
                 <td className="px-6 py-4 text-sm text-gray-900">{case_.verification_type_name}</td>
                 <td className="px-6 py-4">

@@ -173,13 +173,13 @@ class Command(BaseCommand):
         self.stdout.write('\nCreating sample cases...')
         
         case_data = [
-            {'status': 'NEW', 'subject': 'John Doe', 'priority': 'HIGH', 'payment_status': 'PENDING'},
-            {'status': 'ASSIGNED', 'subject': 'Jane Smith', 'priority': 'MEDIUM', 'assigned_to': freelancer_user, 'payment_status': 'PENDING'},
-            {'status': 'IN_PROGRESS', 'subject': 'Bob Johnson', 'priority': 'HIGH', 'assigned_to': freelancer_user, 'payment_status': 'PENDING'},
-            {'status': 'SUBMITTED', 'subject': 'Alice Brown', 'priority': 'URGENT', 'payment_status': 'PENDING'},
-            {'status': 'APPROVED', 'subject': 'Charlie Wilson', 'priority': 'MEDIUM', 'payment_status': 'PENDING'},
-            {'status': 'COMPLETED', 'subject': 'Diana Davis', 'priority': 'LOW', 'payment_amount': 150.00, 'payment_status': 'PENDING'},
-            {'status': 'PAID', 'subject': 'Eve Martinez', 'priority': 'MEDIUM', 'payment_amount': 200.00, 'payment_status': 'PAID'},
+            {'status': 'NEW', 'subject': 'John Doe', 'priority': 'HIGH', 'payment_status': 'PENDING', 'country': 'Nigeria', 'state': 'Lagos', 'mode': 'ONLINE'},
+            {'status': 'ASSIGNED', 'subject': 'Jane Smith', 'priority': 'MEDIUM', 'assigned_to': freelancer_user, 'payment_status': 'PENDING', 'country': 'Nigeria', 'state': 'Abuja', 'mode': 'ONSITE'},
+            {'status': 'IN_PROGRESS', 'subject': 'Bob Johnson', 'priority': 'HIGH', 'assigned_to': freelancer_user, 'payment_status': 'PENDING', 'country': 'Ghana', 'state': 'Accra', 'mode': 'ONLINE'},
+            {'status': 'SUBMITTED', 'subject': 'Alice Brown', 'priority': 'URGENT', 'payment_status': 'PENDING', 'country': 'Kenya', 'state': 'Nairobi', 'mode': 'ONSITE'},
+            {'status': 'APPROVED', 'subject': 'Charlie Wilson', 'priority': 'MEDIUM', 'payment_status': 'PENDING', 'country': 'Nigeria', 'state': 'Port Harcourt', 'mode': 'ONLINE'},
+            {'status': 'COMPLETED', 'subject': 'Diana Davis', 'priority': 'LOW', 'payment_amount': 150.00, 'payment_status': 'PENDING', 'country': 'South Africa', 'state': 'Cape Town', 'mode': 'ONSITE'},
+            {'status': 'PAID', 'subject': 'Eve Martinez', 'priority': 'MEDIUM', 'payment_amount': 200.00, 'payment_status': 'PAID', 'country': 'Nigeria', 'state': 'Ibadan', 'mode': 'ONLINE'},
         ]
 
         for idx, case_info in enumerate(case_data, 1):
@@ -192,11 +192,15 @@ class Command(BaseCommand):
                     'subject_name': case_info['subject'],
                     'subject_email': f"{case_info['subject'].lower().replace(' ', '.')}@example.com",
                     'subject_phone': f'+1234567{idx:03d}',
+                    'subject_country': case_info.get('country', ''),
+                    'subject_state': case_info.get('state', ''),
+                    'verification_mode': case_info.get('mode', 'ONLINE'),
                     'status': case_info['status'],
                     'priority': case_info['priority'],
                     'assigned_to': case_info.get('assigned_to'),
                     'payment_amount': case_info.get('payment_amount'),
                     'payment_status': case_info.get('payment_status'),
+                    'remarks': f'Sample remarks for {case_info["subject"]}',
                 }
             )
 

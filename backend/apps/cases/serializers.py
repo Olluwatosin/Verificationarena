@@ -7,6 +7,11 @@ from apps.cases.models import Case
 
 class CaseSerializer(serializers.ModelSerializer):
     """Serializer for case list/retrieve operations."""
+    
+    company_name = serializers.CharField(source='company.name', read_only=True)
+    verification_type_name = serializers.CharField(source='verification_type.name', read_only=True)
+    requesting_organization_name = serializers.CharField(source='requesting_organization.name', read_only=True)
+    assigned_to_name = serializers.SerializerMethodField()
 
     class Meta:
         model = Case
@@ -14,18 +19,28 @@ class CaseSerializer(serializers.ModelSerializer):
             'id',
             'case_id',
             'company',
+            'company_name',
             'requesting_organization',
+            'requesting_organization_name',
             'verification_type',
+            'verification_type_name',
             'subject_name',
             'subject_email',
             'subject_phone',
+            'subject_country',
+            'subject_state',
+            'verification_mode',
             'status',
             'assigned_to',
+            'assigned_to_name',
             'sla_deadline',
             'is_overdue',
             'completed_at',
+            'payment_amount',
+            'payment_status',
             'priority',
             'notes',
+            'remarks',
             'created_at',
             'updated_at',
         ]
@@ -39,6 +54,11 @@ class CaseSerializer(serializers.ModelSerializer):
             'created_at',
             'updated_at',
         ]
+    
+    def get_assigned_to_name(self, obj):
+        if obj.assigned_to:
+            return f"{obj.assigned_to.first_name} {obj.assigned_to.last_name}".strip()
+        return None
 
 
 class CaseCreateSerializer(serializers.ModelSerializer):
@@ -53,8 +73,12 @@ class CaseCreateSerializer(serializers.ModelSerializer):
             'subject_name',
             'subject_email',
             'subject_phone',
+            'subject_country',
+            'subject_state',
+            'verification_mode',
             'priority',
             'notes',
+            'remarks',
         ]
 
 

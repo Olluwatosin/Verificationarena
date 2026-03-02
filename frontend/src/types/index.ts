@@ -56,6 +56,9 @@ export interface Case {
   subject_name: string;
   subject_email: string;
   subject_phone: string;
+  subject_country: string;
+  subject_state: string;
+  verification_mode: 'ONLINE' | 'ONSITE';
   status: 'NEW' | 'ASSIGNED' | 'IN_PROGRESS' | 'SUBMITTED' | 'APPROVED' | 'COMPLETED' | 'PAID' | 'REOPENED';
   priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
   assigned_to: string | null;
@@ -63,6 +66,8 @@ export interface Case {
   sla_deadline: string | null;
   payment_amount: number | null;
   payment_status: 'PENDING' | 'PAID' | 'FAILED' | null;
+  notes: string;
+  remarks: string;
   created_at: string;
   updated_at: string;
 }
