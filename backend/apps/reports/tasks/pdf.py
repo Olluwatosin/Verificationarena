@@ -25,7 +25,7 @@ def _verification_result(case):
     """
     if case.status in [case.Status.COMPLETED, case.Status.PAID]:
         return 'Verified'
-    if case.status in [case.Status.APPROVED]:
+    if case.status in [case.Status.PENDING_ADMIN_APPROVAL]:
         return 'Approved'
     return 'Pending'
 

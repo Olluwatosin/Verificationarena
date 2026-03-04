@@ -34,7 +34,7 @@ def aggregate_financial_data():
 
     grouped = monthly_cases.values('company_id').annotate(
         transaction_count=Count('id'),
-        total_amount=Sum('payment_amount'),
+        total_amount=Sum('freelancer_payment_amount'),
     )
 
     processed = 0

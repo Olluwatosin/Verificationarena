@@ -15,11 +15,12 @@ class CaseService:
     """Encapsulates business logic for case lifecycle operations."""
 
     TRANSITION_METHODS = {
+        Case.Status.READY_FOR_ASSIGNMENT: 'mark_ready',
         Case.Status.ASSIGNED: 'mark_assigned',
-        Case.Status.IN_PROGRESS: 'start_processing',
-        Case.Status.SUBMITTED: 'submit',
-        Case.Status.APPROVED: 'approve',
-        Case.Status.COMPLETED: 'complete',
+        Case.Status.PENDING_OPERATION_APPROVAL: 'submit_for_operation_review',
+        Case.Status.PENDING_ADMIN_APPROVAL: 'approve_by_operation',
+        Case.Status.COMPLETED: 'approve_by_admin',
+        Case.Status.SENT: 'mark_sent',
         Case.Status.PAID: 'mark_paid',
         Case.Status.REOPENED: 'reopen',
     }
@@ -63,11 +64,15 @@ class CaseService:
         """
         old_status = case.status
         case.assigned_to = assignee
-        if case.status == Case.Status.NEW:
+
+        if case.status == Case.Status.READY_FOR_ASSIGNMENT:
             transition_method = getattr(case, 'mark_assigned')
             if not can_proceed(transition_method):
                 raise ValueError(f'Cannot assign case from state {case.status}')
             transition_method()
+        elif case.status != Case.Status.ASSIGNED:
+            raise ValueError(f'Cannot assign case from state {case.status}')
+
         case.save()
 
         CaseService._write_audit(
@@ -101,9 +106,10 @@ class CaseService:
             return case
 
         if new_status not in CaseService.TRANSITION_METHODS:
-            raise ValueError(f'Unsupported status transition target: {new_status}')
+            if new_status != Case.Status.IN_PROGRESS:
+                raise ValueError(f'Unsupported status transition target: {new_status}')
 
-        method_name = CaseService.TRANSITION_METHODS[new_status]
+        method_name = CaseService._resolve_transition_method(case=case, new_status=new_status)
         transition_method = getattr(case, method_name)
 
         if not can_proceed(transition_method):
@@ -165,11 +171,20 @@ class CaseService:
             return 0.0
 
         compliant = total_qs.filter(
-            status__in=[Case.Status.COMPLETED, Case.Status.PAID],
+            status__in=[Case.Status.COMPLETED, Case.Status.SENT, Case.Status.PAID],
             completed_at__isnull=False,
             completed_at__lte=models.F('sla_deadline'),
         ).count()
         return round((compliant / total) * 100, 2)
+
+    @staticmethod
+    def _resolve_transition_method(case, new_status):
+        """Resolve FSM transition method for a target status."""
+        if new_status == Case.Status.IN_PROGRESS:
+            if case.status == Case.Status.PENDING_OPERATION_APPROVAL:
+                return 'return_to_freelancer'
+            return 'start_processing'
+        return CaseService.TRANSITION_METHODS[new_status]
 
     @staticmethod
     def _write_audit(case, actor, action, old_status, new_status, metadata=None):

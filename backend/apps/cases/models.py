@@ -60,11 +60,13 @@ class Case(TimeStampedModel):
     
     class Status(models.TextChoices):
         NEW = 'NEW', 'New'
+        READY_FOR_ASSIGNMENT = 'READY_FOR_ASSIGNMENT', 'Ready for Assignment'
         ASSIGNED = 'ASSIGNED', 'Assigned'
         IN_PROGRESS = 'IN_PROGRESS', 'In Progress'
-        SUBMITTED = 'SUBMITTED', 'Submitted'
-        APPROVED = 'APPROVED', 'Approved'
+        PENDING_OPERATION_APPROVAL = 'PENDING_OPERATION_APPROVAL', 'Pending Operation Approval'
+        PENDING_ADMIN_APPROVAL = 'PENDING_ADMIN_APPROVAL', 'Pending Admin Approval'
         COMPLETED = 'COMPLETED', 'Completed'
+        SENT = 'SENT', 'Sent to Client'
         PAID = 'PAID', 'Paid'
         REOPENED = 'REOPENED', 'Reopened'
 
@@ -73,6 +75,25 @@ class Case(TimeStampedModel):
         default=Status.NEW,
         choices=Status.choices,
         protected=True
+    )
+    
+    # Team assignment
+    team = models.ForeignKey(
+        'companies.Team',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='cases'
+    )
+    
+    # Admin claim
+    claimed_by = models.ForeignKey(
+        'users.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='claimed_cases',
+        help_text='Admin who claimed this case'
     )
     
     # Assignment
@@ -90,7 +111,20 @@ class Case(TimeStampedModel):
     completed_at = models.DateTimeField(null=True, blank=True)
 
     # Financial tracking
-    payment_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    client_revenue = models.DecimalField(
+        max_digits=12, 
+        decimal_places=2, 
+        null=True, 
+        blank=True,
+        help_text='Revenue from client for this case'
+    )
+    freelancer_payment_amount = models.DecimalField(
+        max_digits=12, 
+        decimal_places=2, 
+        null=True, 
+        blank=True,
+        help_text='Payment amount for freelancer'
+    )
     payment_status = models.CharField(
         max_length=20,
         choices=[
@@ -138,6 +172,8 @@ class Case(TimeStampedModel):
             models.Index(fields=['company', 'payment_status']),
             models.Index(fields=['requesting_organization']),
             models.Index(fields=['is_deleted']),
+            models.Index(fields=['team', 'status']),
+            models.Index(fields=['claimed_by']),
             GinIndex(fields=['search_vector'], name='cases_case_search_gin'),
         ]
     
@@ -150,39 +186,51 @@ class Case(TimeStampedModel):
             search_vector=SearchVector('case_id', 'subject_name', 'subject_email', 'subject_phone')
         )
     
-    @transition(field=status, source=Status.NEW, target=Status.ASSIGNED)
+    @transition(field=status, source=Status.NEW, target=Status.READY_FOR_ASSIGNMENT)
+    def mark_ready(self):
+        """Admin claims and marks case ready for assignment."""
+
+    @transition(field=status, source=Status.READY_FOR_ASSIGNMENT, target=Status.ASSIGNED)
     def mark_assigned(self):
-        """Transition case from NEW to ASSIGNED."""
+        """Operation assigns case to freelancer."""
 
     @transition(field=status, source=[Status.ASSIGNED, Status.REOPENED], target=Status.IN_PROGRESS)
     def start_processing(self):
-        """Transition case from ASSIGNED/REOPENED to IN_PROGRESS."""
+        """Freelancer starts working on case."""
 
-    @transition(field=status, source=Status.IN_PROGRESS, target=Status.SUBMITTED)
-    def submit(self):
-        """Transition case from IN_PROGRESS to SUBMITTED."""
+    @transition(field=status, source=Status.IN_PROGRESS, target=Status.PENDING_OPERATION_APPROVAL)
+    def submit_for_operation_review(self):
+        """Freelancer submits for operation review."""
 
-    @transition(field=status, source=Status.SUBMITTED, target=Status.APPROVED)
-    def approve(self):
-        """Transition case from SUBMITTED to APPROVED."""
+    @transition(field=status, source=Status.PENDING_OPERATION_APPROVAL, target=Status.IN_PROGRESS)
+    def return_to_freelancer(self):
+        """Operation returns case to freelancer."""
 
-    @transition(field=status, source=Status.APPROVED, target=Status.COMPLETED)
-    def complete(self):
-        """Mark case as COMPLETED."""
+    @transition(field=status, source=Status.PENDING_OPERATION_APPROVAL, target=Status.PENDING_ADMIN_APPROVAL)
+    def approve_by_operation(self):
+        """Operation approves and sends to admin."""
+
+    @transition(field=status, source=Status.PENDING_ADMIN_APPROVAL, target=Status.COMPLETED)
+    def approve_by_admin(self):
+        """Admin gives final approval."""
         from django.utils import timezone
         self.completed_at = timezone.now()
 
-    @transition(field=status, source=Status.COMPLETED, target=Status.PAID)
+    @transition(field=status, source=Status.COMPLETED, target=Status.SENT)
+    def mark_sent(self):
+        """CEO marks case as sent to client."""
+
+    @transition(field=status, source=Status.SENT, target=Status.PAID)
     def mark_paid(self):
-        """Transition case from COMPLETED to PAID."""
+        """Mark freelancer payment as paid."""
 
     @transition(
         field=status,
-        source=[Status.SUBMITTED, Status.APPROVED, Status.COMPLETED, Status.PAID],
+        source=[Status.PENDING_OPERATION_APPROVAL, Status.PENDING_ADMIN_APPROVAL, Status.COMPLETED, Status.SENT, Status.PAID],
         target=Status.REOPENED,
     )
     def reopen(self):
-        """Transition case to REOPENED."""
+        """Reopen case for rework."""
 
 
 class CaseSubmission(TimeStampedModel):

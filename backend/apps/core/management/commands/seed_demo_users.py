@@ -28,7 +28,7 @@ class Command(BaseCommand):
         )
 
         # Get or create requesting organization
-        from apps.companies.models import RequestingOrganization
+        from apps.companies.models import RequestingOrganization, Team
         req_org, _ = RequestingOrganization.objects.get_or_create(
             name='Demo Client Org',
             company=company,
@@ -36,6 +36,15 @@ class Command(BaseCommand):
                 'email': 'client@demo.com',
                 'phone': '+1234567890',
             }
+        )
+        team, _ = Team.objects.get_or_create(
+            company=company,
+            code='OPS',
+            defaults={
+                'name': 'Operations Team',
+                'description': 'Default operations team',
+                'is_active': True,
+            },
         )
 
         # Get verification type
@@ -174,12 +183,12 @@ class Command(BaseCommand):
         
         case_data = [
             {'status': 'NEW', 'subject': 'John Doe', 'priority': 'HIGH', 'payment_status': 'PENDING', 'country': 'Nigeria', 'state': 'Lagos', 'mode': 'ONLINE'},
-            {'status': 'ASSIGNED', 'subject': 'Jane Smith', 'priority': 'MEDIUM', 'assigned_to': freelancer_user, 'payment_status': 'PENDING', 'country': 'Nigeria', 'state': 'Abuja', 'mode': 'ONSITE'},
-            {'status': 'IN_PROGRESS', 'subject': 'Bob Johnson', 'priority': 'HIGH', 'assigned_to': freelancer_user, 'payment_status': 'PENDING', 'country': 'Ghana', 'state': 'Accra', 'mode': 'ONLINE'},
-            {'status': 'SUBMITTED', 'subject': 'Alice Brown', 'priority': 'URGENT', 'payment_status': 'PENDING', 'country': 'Kenya', 'state': 'Nairobi', 'mode': 'ONSITE'},
-            {'status': 'APPROVED', 'subject': 'Charlie Wilson', 'priority': 'MEDIUM', 'payment_status': 'PENDING', 'country': 'Nigeria', 'state': 'Port Harcourt', 'mode': 'ONLINE'},
-            {'status': 'COMPLETED', 'subject': 'Diana Davis', 'priority': 'LOW', 'payment_amount': 150.00, 'payment_status': 'PENDING', 'country': 'South Africa', 'state': 'Cape Town', 'mode': 'ONSITE'},
-            {'status': 'PAID', 'subject': 'Eve Martinez', 'priority': 'MEDIUM', 'payment_amount': 200.00, 'payment_status': 'PAID', 'country': 'Nigeria', 'state': 'Ibadan', 'mode': 'ONLINE'},
+            {'status': 'READY_FOR_ASSIGNMENT', 'subject': 'Jane Smith', 'priority': 'MEDIUM', 'payment_status': 'PENDING', 'country': 'Nigeria', 'state': 'Abuja', 'mode': 'ONSITE'},
+            {'status': 'ASSIGNED', 'subject': 'Bob Johnson', 'priority': 'HIGH', 'assigned_to': freelancer_user, 'payment_status': 'PENDING', 'country': 'Ghana', 'state': 'Accra', 'mode': 'ONLINE'},
+            {'status': 'IN_PROGRESS', 'subject': 'Alice Brown', 'priority': 'URGENT', 'assigned_to': freelancer_user, 'payment_status': 'PENDING', 'country': 'Kenya', 'state': 'Nairobi', 'mode': 'ONSITE'},
+            {'status': 'PENDING_OPERATION_APPROVAL', 'subject': 'Charlie Wilson', 'priority': 'MEDIUM', 'assigned_to': freelancer_user, 'payment_status': 'PENDING', 'country': 'Nigeria', 'state': 'Port Harcourt', 'mode': 'ONLINE'},
+            {'status': 'COMPLETED', 'subject': 'Diana Davis', 'priority': 'LOW', 'freelancer_payment_amount': 150.00, 'client_revenue': 250.00, 'payment_status': 'PENDING', 'country': 'South Africa', 'state': 'Cape Town', 'mode': 'ONSITE'},
+            {'status': 'PAID', 'subject': 'Eve Martinez', 'priority': 'MEDIUM', 'freelancer_payment_amount': 200.00, 'client_revenue': 350.00, 'payment_status': 'PAID', 'country': 'Nigeria', 'state': 'Ibadan', 'mode': 'ONLINE'},
         ]
 
         for idx, case_info in enumerate(case_data, 1):
@@ -196,9 +205,11 @@ class Command(BaseCommand):
                     'subject_state': case_info.get('state', ''),
                     'verification_mode': case_info.get('mode', 'ONLINE'),
                     'status': case_info['status'],
+                    'team': team,
                     'priority': case_info['priority'],
                     'assigned_to': case_info.get('assigned_to'),
-                    'payment_amount': case_info.get('payment_amount'),
+                    'freelancer_payment_amount': case_info.get('freelancer_payment_amount'),
+                    'client_revenue': case_info.get('client_revenue'),
                     'payment_status': case_info.get('payment_status'),
                     'remarks': f'Sample remarks for {case_info["subject"]}',
                 }

@@ -19,10 +19,10 @@ class FinancialService:
     @transaction.atomic
     def set_payment_amount(case, amount, actor):
         """Set payment amount for a case."""
-        old_amount = case.payment_amount
-        case.payment_amount = amount
+        old_amount = case.freelancer_payment_amount
+        case.freelancer_payment_amount = amount
         case.payment_status = 'PENDING'
-        case.save(update_fields=['payment_amount', 'payment_status', 'updated_at'])
+        case.save(update_fields=['freelancer_payment_amount', 'payment_status', 'updated_at'])
 
         PaymentAuditLog.objects.create(
             changed_by=actor,
@@ -39,8 +39,8 @@ class FinancialService:
             target_type='Case',
             target_id=case.id,
             metadata={
-                'old': {'payment_amount': str(old_amount) if old_amount is not None else None},
-                'new': {'payment_amount': str(amount), 'payment_status': case.payment_status},
+                'old': {'freelancer_payment_amount': str(old_amount) if old_amount is not None else None},
+                'new': {'freelancer_payment_amount': str(amount), 'payment_status': case.payment_status},
                 'source': 'apps.financial.services.FinancialService.set_payment_amount',
             },
         )
@@ -50,11 +50,11 @@ class FinancialService:
     @transaction.atomic
     def edit_payment_amount(case, amount, actor):
         """Edit existing payment amount for a case."""
-        old_amount = case.payment_amount
-        case.payment_amount = amount
+        old_amount = case.freelancer_payment_amount
+        case.freelancer_payment_amount = amount
         if case.payment_status == 'UNSET':
             case.payment_status = 'PENDING'
-        case.save(update_fields=['payment_amount', 'payment_status', 'updated_at'])
+        case.save(update_fields=['freelancer_payment_amount', 'payment_status', 'updated_at'])
 
         PaymentAuditLog.objects.create(
             changed_by=actor,
@@ -71,8 +71,8 @@ class FinancialService:
             target_type='Case',
             target_id=case.id,
             metadata={
-                'old': {'payment_amount': str(old_amount) if old_amount is not None else None},
-                'new': {'payment_amount': str(amount), 'payment_status': case.payment_status},
+                'old': {'freelancer_payment_amount': str(old_amount) if old_amount is not None else None},
+                'new': {'freelancer_payment_amount': str(amount), 'payment_status': case.payment_status},
                 'source': 'apps.financial.services.FinancialService.edit_payment_amount',
             },
         )
@@ -82,10 +82,10 @@ class FinancialService:
     @transaction.atomic
     def mark_as_paid(case, actor):
         """Mark case payment as paid and emit audit + async notification."""
-        if case.payment_amount is None:
+        if case.freelancer_payment_amount is None:
             raise ValueError('Cannot mark payment as paid when payment amount is not set.')
 
-        old_amount = case.payment_amount
+        old_amount = case.freelancer_payment_amount
         case.payment_status = 'PAID'
         case.paid_at = timezone.now()
         case.save(update_fields=['payment_status', 'paid_at', 'updated_at'])
@@ -103,7 +103,7 @@ class FinancialService:
             company=case.company,
             case=case,
             old_amount=old_amount,
-            new_amount=case.payment_amount,
+            new_amount=case.freelancer_payment_amount,
             action=PaymentAuditLog.Action.MARKED_PAID,
         )
         AuditService.log(
@@ -113,9 +113,13 @@ class FinancialService:
             target_type='Case',
             target_id=case.id,
             metadata={
-                'old': {'payment_amount': str(old_amount) if old_amount is not None else None},
+                'old': {'freelancer_payment_amount': str(old_amount) if old_amount is not None else None},
                 'new': {
-                    'payment_amount': str(case.payment_amount) if case.payment_amount is not None else None,
+                    'freelancer_payment_amount': (
+                        str(case.freelancer_payment_amount)
+                        if case.freelancer_payment_amount is not None
+                        else None
+                    ),
                     'payment_status': case.payment_status,
                     'paid_at': case.paid_at.isoformat() if case.paid_at else None,
                 },
@@ -131,7 +135,11 @@ class FinancialService:
                     'title': f'Payment marked paid: {case.case_id}',
                     'message': f'Payment for case {case.case_id} has been marked as paid.',
                     'case_id': case.case_id,
-                    'amount': str(case.payment_amount) if case.payment_amount is not None else None,
+                    'amount': (
+                        str(case.freelancer_payment_amount)
+                        if case.freelancer_payment_amount is not None
+                        else None
+                    ),
                     'paid_at': case.paid_at.isoformat() if case.paid_at else None,
                 },
             )
@@ -148,13 +156,21 @@ class FinancialService:
             total_cases=Count('id'),
             paid_cases=Count('id', filter=models.Q(payment_status='PAID')),
             pending_cases=Count('id', filter=models.Q(payment_status='PENDING')),
-            total_paid=Sum('payment_amount', filter=models.Q(payment_status='PAID')),
-            total_pending=Sum('payment_amount', filter=models.Q(payment_status='PENDING')),
+            total_revenue=Sum('client_revenue'),
+            total_paid=Sum('freelancer_payment_amount', filter=models.Q(payment_status='PAID')),
+            total_pending=Sum('freelancer_payment_amount', filter=models.Q(payment_status='PENDING')),
+            total_freelancer_payout=Sum('freelancer_payment_amount'),
         )
+        total_revenue = totals['total_revenue'] or 0
+        total_freelancer_payout = totals['total_freelancer_payout'] or 0
         return {
             'total_cases': totals['total_cases'] or 0,
             'paid_cases': totals['paid_cases'] or 0,
             'pending_cases': totals['pending_cases'] or 0,
+            'total_revenue': total_revenue,
+            'total_freelancer_payout': total_freelancer_payout,
             'total_paid': totals['total_paid'] or 0,
             'total_pending': totals['total_pending'] or 0,
+            'outstanding_payments': totals['total_pending'] or 0,
+            'profit_estimate': total_revenue - total_freelancer_payout,
         }

@@ -12,6 +12,8 @@ class CaseSerializer(serializers.ModelSerializer):
     verification_type_name = serializers.CharField(source='verification_type.name', read_only=True)
     requesting_organization_name = serializers.CharField(source='requesting_organization.name', read_only=True)
     assigned_to_name = serializers.SerializerMethodField()
+    team_name = serializers.CharField(source='team.name', read_only=True)
+    claimed_by_name = serializers.SerializerMethodField()
 
     class Meta:
         model = Case
@@ -31,12 +33,17 @@ class CaseSerializer(serializers.ModelSerializer):
             'subject_state',
             'verification_mode',
             'status',
+            'team',
+            'team_name',
+            'claimed_by',
+            'claimed_by_name',
             'assigned_to',
             'assigned_to_name',
             'sla_deadline',
             'is_overdue',
             'completed_at',
-            'payment_amount',
+            'client_revenue',
+            'freelancer_payment_amount',
             'payment_status',
             'priority',
             'notes',
@@ -60,6 +67,11 @@ class CaseSerializer(serializers.ModelSerializer):
             return f"{obj.assigned_to.first_name} {obj.assigned_to.last_name}".strip()
         return None
 
+    def get_claimed_by_name(self, obj):
+        if obj.claimed_by:
+            return f"{obj.claimed_by.first_name} {obj.claimed_by.last_name}".strip()
+        return None
+
 
 class CaseCreateSerializer(serializers.ModelSerializer):
     """Serializer for case creation requests."""
@@ -76,6 +88,7 @@ class CaseCreateSerializer(serializers.ModelSerializer):
             'subject_country',
             'subject_state',
             'verification_mode',
+            'team',
             'priority',
             'notes',
             'remarks',

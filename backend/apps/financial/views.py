@@ -66,7 +66,11 @@ class PaymentAuditLogViewSet(viewsets.ReadOnlyModelViewSet):
         case = self._get_company_case(case_id)
         case = FinancialService.set_payment_amount(case, serializer.validated_data['amount'], request.user)
         return Response(
-            {'case_id': case.case_id, 'payment_amount': case.payment_amount, 'payment_status': case.payment_status},
+            {
+                'case_id': case.case_id,
+                'freelancer_payment_amount': case.freelancer_payment_amount,
+                'payment_status': case.payment_status,
+            },
             status=status.HTTP_200_OK,
         )
 
@@ -77,7 +81,11 @@ class PaymentAuditLogViewSet(viewsets.ReadOnlyModelViewSet):
         case = self._get_company_case(case_id)
         case = FinancialService.edit_payment_amount(case, serializer.validated_data['amount'], request.user)
         return Response(
-            {'case_id': case.case_id, 'payment_amount': case.payment_amount, 'payment_status': case.payment_status},
+            {
+                'case_id': case.case_id,
+                'freelancer_payment_amount': case.freelancer_payment_amount,
+                'payment_status': case.payment_status,
+            },
             status=status.HTTP_200_OK,
         )
 
@@ -91,7 +99,7 @@ class PaymentAuditLogViewSet(viewsets.ReadOnlyModelViewSet):
         return Response(
             {
                 'case_id': case.case_id,
-                'payment_amount': case.payment_amount,
+                'freelancer_payment_amount': case.freelancer_payment_amount,
                 'payment_status': case.payment_status,
                 'paid_at': case.paid_at,
             },
@@ -119,7 +127,7 @@ class PaymentAuditLogViewSet(viewsets.ReadOnlyModelViewSet):
         cases = Case.objects.filter(
             company_id=request.company_id,
             is_deleted=False,
-            payment_amount__isnull=False,
+            freelancer_payment_amount__isnull=False,
         ).select_related('assigned_to', 'company').order_by('-updated_at')
 
         response = HttpResponse(content_type='text/csv')
@@ -132,7 +140,7 @@ class PaymentAuditLogViewSet(viewsets.ReadOnlyModelViewSet):
             writer.writerow([
                 case.case_id,
                 freelancer,
-                case.payment_amount,
+                case.freelancer_payment_amount,
                 case.payment_status,
                 case.paid_at.isoformat() if case.paid_at else '',
                 case.company.name,

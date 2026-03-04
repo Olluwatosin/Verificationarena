@@ -66,3 +66,8 @@ class RequestingOrganization(TimeStampedModel):
     
     def __str__(self):
         return f"{self.name} ({self.company.name})"
+
+
+from apps.companies.team_models import Team
+
+__all__ = ['Company', 'RequestingOrganization', 'Team']

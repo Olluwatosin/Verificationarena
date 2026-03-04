@@ -11,6 +11,11 @@ import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { CasesPage } from './pages/CasesPage';
 import { CaseDetailPage } from './pages/CaseDetailPage';
+import { CaseCreatePage } from './pages/CaseCreatePage';
+import { FinancialPage } from './pages/FinancialPage';
+import { PermissionsPage } from './pages/PermissionsPage';
+import { DocumentsPage } from './pages/DocumentsPage';
+import { NotificationsPage } from './pages/NotificationsPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -66,6 +71,16 @@ function App() {
             }
           />
           <Route
+            path="/cases/new"
+            element={
+              <ProtectedRoute>
+                <Layout>
+                  <CaseCreatePage />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/cases/:id"
             element={
               <ProtectedRoute>
@@ -75,7 +90,48 @@ function App() {
               </ProtectedRoute>
             }
           />
+          <Route
+            path="/financial"
+            element={
+              <ProtectedRoute>
+                <Layout>
+                  <FinancialPage />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/permissions"
+            element={
+              <ProtectedRoute>
+                <Layout>
+                  <PermissionsPage />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/documents"
+            element={
+              <ProtectedRoute>
+                <Layout>
+                  <DocumentsPage />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/notifications"
+            element={
+              <ProtectedRoute>
+                <Layout>
+                  <NotificationsPage />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
+          <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </BrowserRouter>
       <ReactQueryDevtools initialIsOpen={false} />

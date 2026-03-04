@@ -71,7 +71,7 @@ class FinancialServiceTestCase(TestCase):
         reloaded_case = Case.objects.get(id=self.case.id)
         logs = PaymentAuditLog.objects.filter(case=self.case).order_by('timestamp')
 
-        self.assertEqual(reloaded_case.payment_amount, Decimal('1200.00'))
+        self.assertEqual(reloaded_case.freelancer_payment_amount, Decimal('1200.00'))
         self.assertEqual(reloaded_case.payment_status, 'PENDING')
         self.assertEqual(logs.count(), 2)
         self.assertEqual(logs[0].action, PaymentAuditLog.Action.SET)
@@ -83,7 +83,7 @@ class FinancialServiceTestCase(TestCase):
 
     @patch('apps.financial.services.NotificationService.send')
     def test_mark_paid_creates_audit_and_triggers_notification(self, mock_send):
-        Case.objects.filter(id=self.case.id).update(status=Case.Status.COMPLETED)
+        Case.objects.filter(id=self.case.id).update(status=Case.Status.SENT)
         self.case = Case.objects.get(id=self.case.id)
         FinancialService.set_payment_amount(self.case, Decimal('500.00'), self.actor)
 
@@ -159,7 +159,7 @@ class AggregateFinancialDataTaskTestCase(TestCase):
             requesting_organization=requesting_org,
             verification_type=self.verification_type,
             subject_name='Paid User',
-            payment_amount=amount,
+            freelancer_payment_amount=amount,
             payment_status='PAID',
             paid_at=paid_at,
         )
@@ -265,7 +265,7 @@ class FinancialExportApiTestCase(TestCase):
             requesting_organization=self.requesting_org,
             verification_type=self.verification_type,
             subject_name='CSV User',
-            payment_amount=Decimal('700.00'),
+            freelancer_payment_amount=Decimal('700.00'),
             payment_status='PAID',
             paid_at=timezone.now(),
         )

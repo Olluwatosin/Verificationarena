@@ -76,6 +76,7 @@ class CaseServiceTestCase(TestCase):
     @patch('apps.cases.services.NotificationService.send')
     def test_assign_updates_status_and_audits(self, mock_send):
         case = CaseService.create(self._case_data('CASE-101'), self.company)
+        CaseService.transition(case=case, new_status=Case.Status.READY_FOR_ASSIGNMENT, actor=self.actor)
         CaseService.assign(case=case, assignee=self.assignee, actor=self.actor)
         case = Case.objects.get(id=case.id)
 
@@ -94,15 +95,29 @@ class CaseServiceTestCase(TestCase):
     def test_transition_validates_state_machine(self, mock_send):
         case = CaseService.create(self._case_data('CASE-102'), self.company)
         with self.assertRaises(ValueError):
-            CaseService.transition(case=case, new_status=Case.Status.APPROVED, actor=self.actor)
+            CaseService.transition(
+                case=case,
+                new_status=Case.Status.PENDING_ADMIN_APPROVAL,
+                actor=self.actor,
+            )
 
+        CaseService.transition(case=case, new_status=Case.Status.READY_FOR_ASSIGNMENT, actor=self.actor)
         CaseService.assign(case=case, assignee=self.assignee, actor=self.actor)
         CaseService.transition(case=case, new_status=Case.Status.IN_PROGRESS, actor=self.actor)
-        CaseService.transition(case=case, new_status=Case.Status.SUBMITTED, actor=self.actor)
-        CaseService.transition(case=case, new_status=Case.Status.APPROVED, actor=self.actor)
+        CaseService.transition(
+            case=case,
+            new_status=Case.Status.PENDING_OPERATION_APPROVAL,
+            actor=self.actor,
+        )
+        CaseService.transition(
+            case=case,
+            new_status=Case.Status.PENDING_ADMIN_APPROVAL,
+            actor=self.actor,
+        )
+        CaseService.transition(case=case, new_status=Case.Status.COMPLETED, actor=self.actor)
         case = Case.objects.get(id=case.id)
-        self.assertEqual(case.status, Case.Status.APPROVED)
-        self.assertGreaterEqual(mock_send.call_count, 3)
+        self.assertEqual(case.status, Case.Status.COMPLETED)
+        self.assertGreaterEqual(mock_send.call_count, 5)
 
     def test_sla_compliance_calculation(self):
         on_time = CaseService.create(self._case_data('CASE-103'), self.company)

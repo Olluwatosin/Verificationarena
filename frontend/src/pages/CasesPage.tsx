@@ -32,9 +32,12 @@ export const CasesPage = () => {
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-gray-900">Cases</h1>
         {canCreateCase && (
-          <button className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+          <Link
+            to="/cases/new"
+            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+          >
             New Case
-          </button>
+          </Link>
         )}
       </div>
 
@@ -59,12 +62,15 @@ export const CasesPage = () => {
           >
             <option value="">All Statuses</option>
             <option value="NEW">New</option>
+            <option value="READY_FOR_ASSIGNMENT">Ready for Assignment</option>
             <option value="ASSIGNED">Assigned</option>
             <option value="IN_PROGRESS">In Progress</option>
-            <option value="SUBMITTED">Submitted</option>
-            <option value="APPROVED">Approved</option>
+            <option value="PENDING_OPERATION_APPROVAL">Pending Operation Approval</option>
+            <option value="PENDING_ADMIN_APPROVAL">Pending Admin Approval</option>
             <option value="COMPLETED">Completed</option>
+            <option value="SENT">Sent</option>
             <option value="PAID">Paid</option>
+            <option value="REOPENED">Reopened</option>
           </select>
         </div>
       </div>

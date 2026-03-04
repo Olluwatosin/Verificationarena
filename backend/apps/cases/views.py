@@ -33,7 +33,14 @@ class CaseViewSet(viewsets.ModelViewSet):
         queryset = Case.objects.filter(
             company_id=self.request.company_id,
             is_deleted=False,
-        ).select_related('company', 'verification_type', 'requesting_organization', 'assigned_to')
+        ).select_related(
+            'company',
+            'verification_type',
+            'requesting_organization',
+            'assigned_to',
+            'team',
+            'claimed_by',
+        )
 
         search_term = self.request.query_params.get('search')
         if search_term:
