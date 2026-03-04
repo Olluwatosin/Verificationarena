@@ -266,6 +266,13 @@ class CaseSubmission(TimeStampedModel):
     reference_number = models.CharField(max_length=100, blank=True)
     external_reference = models.CharField(max_length=100, blank=True)
     
+    # Verification findings
+    findings = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text='Structured verification findings and metadata'
+    )
+    
     # Indexed for fast case lookups
     class Meta:
         verbose_name_plural = 'Case Submissions'
