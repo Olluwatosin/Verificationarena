@@ -17,6 +17,7 @@ class CaseFilter(django_filters.FilterSet):
     sla_deadline = django_filters.DateFromToRangeFilter(field_name='sla_deadline')
     company = django_filters.UUIDFilter(field_name='company_id')
     created_at = django_filters.DateFromToRangeFilter(field_name='created_at')
+    country = django_filters.CharFilter(field_name='country')
 
     class Meta:
         model = Case
@@ -30,4 +31,5 @@ class CaseFilter(django_filters.FilterSet):
             'sla_deadline',
             'company',
             'created_at',
+            'country',
         ]

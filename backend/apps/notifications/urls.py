@@ -8,7 +8,7 @@ from apps.notifications.views import NotificationViewSet
 app_name = 'notifications'
 
 router = DefaultRouter()
-router.register(r'', NotificationViewSet, basename='notification')
+router.register(r'notifications', NotificationViewSet, basename='notification')
 
 urlpatterns = [
     path('', include(router.urls)),

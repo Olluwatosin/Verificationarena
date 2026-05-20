@@ -33,6 +33,13 @@ export const getStatusColor = (status: string): string => {
     COMPLETED: 'bg-teal-100 text-teal-800',
     PAID: 'bg-emerald-100 text-emerald-800',
     REOPENED: 'bg-orange-100 text-orange-800',
+    POSTED_BY_CEO: 'animate-pulse bg-blue-600 text-white',
+    ADMIN_POOL: 'bg-purple-600 text-white',
+    REGIONAL_POOL: 'bg-orange-600 text-white',
+    PENDING_OPERATION_APPROVAL: 'animate-pulse bg-orange-500 text-white font-bold',
+    PENDING_ADMIN_APPROVAL: 'bg-amber-500 text-white',
+    SENT: 'bg-green-600 text-white',
+    PAID: 'bg-emerald-600 text-white',
   };
   return colors[status] || 'bg-gray-100 text-gray-800';
 };

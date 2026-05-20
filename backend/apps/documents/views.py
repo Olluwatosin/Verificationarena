@@ -16,6 +16,7 @@ from apps.documents.filters import DocumentFilter
 from apps.documents.models import Document
 from apps.documents.serializers import DocumentCreateSerializer, DocumentSerializer
 from apps.documents.services import DocumentAccessService
+from apps.permissions.permissions import CanViewDocuments, CanUploadDocuments
 
 
 class DocumentViewSet(viewsets.ModelViewSet):
@@ -23,44 +24,53 @@ class DocumentViewSet(viewsets.ModelViewSet):
     CRUD endpoints for documents with strict company scoping.
     """
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, CanViewDocuments]
     filterset_class = DocumentFilter
+
+    def get_permissions(self):
+        if self.action in ['create', 'upload']:
+            return [IsAuthenticated(), CanUploadDocuments()]
+        return [permission() for permission in self.permission_classes]
 
     def get_queryset(self):
         """
-        Return current company-scoped non-deleted documents.
-
-        Returns:
-            QuerySet[Document]: Filtered document queryset for request company.
+        Return company-scoped non-deleted documents.
+        - CEOs can see all documents across companies.
+        - Freelancers can only see documents for cases assigned to them.
+        - Admins/Managers see documents within their company.
         """
-        if not hasattr(self.request, 'company_id') or not self.request.company_id:
-            return Document.objects.none()
+        user = self.request.user
+        is_ceo = getattr(user, 'is_ceo', False)
+        
+        from apps.permissions.models import UserCompanyPermission
+        user_perm = UserCompanyPermission.get_active_for_request(self.request)
 
-        return Document.objects.filter(
-            company_id=self.request.company_id,
-            is_deleted=False,
-        ).select_related('company', 'case', 'uploaded_by', 'verified_by').order_by('-created_at')
+        queryset = Document.objects.filter(is_deleted=False).select_related(
+            'company', 'case', 'uploaded_by', 'verified_by'
+        )
+
+        if not is_ceo:
+            if not hasattr(self.request, 'company_id') or not self.request.company_id:
+                return Document.objects.none()
+            queryset = queryset.filter(company_id=self.request.company_id)
+
+        # Freelancer restriction
+        if user_perm and user_perm.role == 'FREELANCER':
+            queryset = queryset.filter(case__assigned_to=user)
+
+        return queryset.order_by('-created_at')
 
     def get_serializer_class(self):
         """
         Resolve serializer class by action.
-
-        Returns:
-            type: Serializer class used for current action.
         """
-        if self.action == 'create':
+        if self.action in ['create', 'upload']:
             return DocumentCreateSerializer
         return DocumentSerializer
 
     def create(self, request, *args, **kwargs):
         """
-        Upload a new document with server-side file validation.
-
-        Args:
-            request: DRF request with multipart payload.
-
-        Returns:
-            Response: Created document payload.
+        Upload a new document via standard ModelViewSet create.
         """
         serializer = self.get_serializer(data=request.data, context=self.get_serializer_context())
         serializer.is_valid(raise_exception=True)
@@ -68,12 +78,16 @@ class DocumentViewSet(viewsets.ModelViewSet):
         output = DocumentSerializer(document, context=self.get_serializer_context())
         return Response(output.data, status=status.HTTP_201_CREATED)
 
+    @action(detail=False, methods=['post'], url_path='upload')
+    def upload(self, request, *args, **kwargs):
+        """
+        Dedicated endpoint for document uploads: /api/v1/documents/upload/
+        """
+        return self.create(request, *args, **kwargs)
+
     def perform_destroy(self, instance):
         """
         Soft-delete a document instead of hard-delete.
-
-        Args:
-            instance (Document): Target document.
         """
         from django.utils import timezone
 
@@ -85,9 +99,6 @@ class DocumentViewSet(viewsets.ModelViewSet):
     def download_url(self, request, pk=None):
         """
         Generate secure temporary download URL for a document.
-
-        Returns:
-            Response: URL payload with expiration metadata.
         """
         document = self.get_object()
         url = DocumentAccessService.generate_download_url(document=document, request=request)
@@ -106,17 +117,11 @@ class SecureDocumentDownloadView(APIView):
     Validates local signed token and serves the document stream.
     """
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, CanViewDocuments]
 
     def get(self, request):
         """
         Download a file using a signed short-lived token.
-
-        Args:
-            request: DRF request containing `token` query parameter.
-
-        Returns:
-            FileResponse: Streamed file response when token and scope are valid.
         """
         token = request.query_params.get('token')
         if not token:

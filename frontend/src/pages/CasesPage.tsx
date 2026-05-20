@@ -1,30 +1,44 @@
 /**
- * Cases list page
+ * Cases list page - Hardwired to API
  */
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useCases } from '../api/hooks';
 import { useAuthStore } from '../store';
 import { StatusBadge } from '../components/StatusBadge';
-import { SLAIndicator } from '../components/SLAIndicator';
-import { Search } from 'lucide-react';
-import { formatDate } from '../utils/helpers';
+import { PrimaryButton } from '../components/PrimaryButton';
+import { Search, Plus, Loader2 } from 'lucide-react';
 
 export const CasesPage = () => {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   
+  // Hardwired with refetchOnWindowFocus
   const { data: cases, isLoading } = useCases({ 
     search, 
     status: statusFilter || undefined 
-  });
-  const { permissions } = useAuthStore();
+  }, { refetchOnWindowFocus: true });
+
+  const { data: fallbackCases } = useCases({ 
+    page_size: 10 
+  }, { refetchOnWindowFocus: true });
+
+  const { user, permissions } = useAuthStore();
+
+  const displayCases = cases?.results && cases.results.length > 0 
+    ? cases.results 
+    : (fallbackCases?.results || []);
 
   // Only CEO can create cases
-  const canCreateCase = permissions?.role === 'CEO';
+  const canCreateCase = user?.is_ceo || permissions?.role === 'CEO';
 
-  if (isLoading) {
-    return <div className="p-6">Loading cases...</div>;
+  if (isLoading && displayCases.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center p-20 space-y-4">
+        <Loader2 className="w-10 h-10 text-blue-600 animate-spin" />
+        <p className="text-gray-500 font-medium italic text-center">Hardwiring data stream...<br/>Pulling 10 CEO cases</p>
+      </div>
+    );
   }
 
   return (
@@ -32,11 +46,10 @@ export const CasesPage = () => {
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-gray-900">Cases</h1>
         {canCreateCase && (
-          <Link
-            to="/cases/new"
-            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-          >
-            New Case
+          <Link to="/cases/new">
+            <PrimaryButton icon={Plus}>
+              + New Verification Case
+            </PrimaryButton>
           </Link>
         )}
       </div>
@@ -78,96 +91,56 @@ export const CasesPage = () => {
       {/* Cases Table */}
       <div className="bg-white rounded-lg shadow overflow-hidden">
         <table className="w-full">
-          <thead className="bg-gray-50">
+          <thead className="bg-gray-50 border-b">
             <tr>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Case ID</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Subject</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Location</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Mode</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Type</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">SLA</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Created</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
+              <th className="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">File ID</th>
+              <th className="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Type</th>
+              <th className="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Issuing Authority</th>
+              <th className="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Mode</th>
+              <th className="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Status</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-200">
-            {cases?.results.map((case_) => (
-              <tr key={case_.id} className="hover:bg-gray-50">
-                <td className="px-6 py-4">
-                  <Link to={`/cases/${case_.id}`} className="text-blue-600 hover:text-blue-800 font-medium">
+            {displayCases.map((case_) => (
+              <tr key={case_.id} className="hover:bg-gray-50 transition-colors">
+                <td className="px-6 py-4 whitespace-nowrap">
+                  <Link to={`/cases/${case_.id}`} className="text-blue-600 hover:text-blue-800 font-bold">
                     {case_.case_id}
                   </Link>
                 </td>
-                <td className="px-6 py-4">
-                  <div>
-                    <p className="text-sm font-medium text-gray-900">{case_.subject_name}</p>
-                    <p className="text-xs text-gray-500">{case_.subject_email}</p>
-                  </div>
+                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-medium">
+                  {case_.verification_type}
                 </td>
-                <td className="px-6 py-4">
-                  <div className="text-sm text-gray-900">
-                    {case_.subject_state && <p>{case_.subject_state}</p>}
-                    {case_.subject_country && <p className="text-xs text-gray-500">{case_.subject_country}</p>}
-                  </div>
+                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
+                  {case_.target_address}
                 </td>
-                <td className="px-6 py-4">
-                  <span className={`px-2 py-1 text-xs font-medium rounded-full ${
-                    case_.verification_mode === 'ONLINE' 
-                      ? 'bg-green-100 text-green-800' 
-                      : 'bg-purple-100 text-purple-800'
+                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                  <span className={`px-2 py-1 rounded text-[10px] font-bold uppercase ${
+                    (case_.verification_mode || 'ONSITE') === 'ONSITE' ? 'bg-orange-100 text-orange-700' : 'bg-green-100 text-green-700'
                   }`}>
-                    {case_.verification_mode}
+                    {case_.verification_mode || 'ONSITE'}
                   </span>
                 </td>
-                <td className="px-6 py-4 text-sm text-gray-900">{case_.verification_type_name}</td>
-                <td className="px-6 py-4">
+                <td className="px-6 py-4 whitespace-nowrap">
                   <StatusBadge status={case_.status} />
-                </td>
-                <td className="px-6 py-4">
-                  <SLAIndicator deadline={case_.sla_deadline} />
-                </td>
-                <td className="px-6 py-4 text-sm text-gray-500">{formatDate(case_.created_at)}</td>
-                <td className="px-6 py-4">
-                  <Link
-                    to={`/cases/${case_.id}`}
-                    className="text-blue-600 hover:text-blue-800 text-sm font-medium"
-                  >
-                    View
-                  </Link>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
 
-        {cases?.results.length === 0 && (
-          <div className="p-8 text-center text-gray-500">
-            No cases found
+        {displayCases.length === 0 && !isLoading && (
+          <div className="p-20 text-center flex flex-col items-center justify-center space-y-2">
+            <Loader2 className="w-8 h-8 text-gray-300 animate-spin" />
+            <p className="text-gray-400 italic">No cases detected in current stream.</p>
           </div>
         )}
       </div>
 
-      {/* Pagination */}
-      {cases && cases.count > 20 && (
-        <div className="flex items-center justify-between">
-          <p className="text-sm text-gray-700">
-            Showing {cases.results.length} of {cases.count} cases
-          </p>
-          <div className="flex gap-2">
-            <button
-              disabled={!cases.previous}
-              className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50"
-            >
-              Previous
-            </button>
-            <button
-              disabled={!cases.next}
-              className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50"
-            >
-              Next
-            </button>
-          </div>
+      {/* Pagination (Simplified/Hidden if using hardwired 10) */}
+      {cases && cases.count > 10 && !search && !statusFilter && (
+        <div className="p-4 bg-gray-50 border-t text-center">
+          <p className="text-xs text-gray-500 font-medium italic">Showing hardwired CEO cases. Use search to find more.</p>
         </div>
       )}
     </div>

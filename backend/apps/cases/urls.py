@@ -8,7 +8,7 @@ from apps.cases.views import CaseViewSet
 app_name = 'cases'
 
 router = DefaultRouter()
-router.register(r'', CaseViewSet, basename='case')
+router.register(r'cases', CaseViewSet, basename='case')
 
 urlpatterns = [
     path('', include(router.urls)),

@@ -182,7 +182,7 @@ class Command(BaseCommand):
                 defaults={
                     'name': company_name,
                     'email': f'contact@testcompany{i+1}.com',
-                    'phone': fake.phone_number(),
+                    'phone': '08012345678',
                     'address': fake.address(),
                     'is_active': True
                 }
@@ -200,7 +200,7 @@ class Command(BaseCommand):
                             'name': f'{company_name} - Department {j+1}',
                             'contact_person': fake.name(),
                             'email': f'dept{j+1}@testcompany{i+1}.com',
-                            'phone': fake.phone_number(),
+                            'phone': '08012345678',
                             'is_active': True
                         }
                     )
@@ -218,23 +218,32 @@ class Command(BaseCommand):
                             first_name=fake.first_name(),
                             last_name=fake.last_name(),
                             company=company,
-                            phone=fake.phone_number()
+                            phone='08012345678'
                         )
                         
                         # Create permissions for user
                         role = 'ADMIN' if j == 0 else 'AGENT'
+                        is_admin = (role == 'ADMIN')
                         UserCompanyPermission.objects.create(
                             user=user,
                             company=company,
                             role=role,
-                            can_create_cases=True,
-                            can_edit_cases=True,
-                            can_delete_cases=(role == 'ADMIN'),
-                            can_assign_cases=(role == 'ADMIN'),
-                            can_view_financial=(role == 'ADMIN'),
-                            can_manage_users=(role == 'ADMIN'),
-                            can_view_reports=True,
-                            can_export_data=(role == 'ADMIN'),
+                            can_create_case=True,
+                            can_claim_case=True,
+                            can_assign_case=is_admin,
+                            can_approve_submission=is_admin,
+                            can_complete_case=is_admin,
+                            can_deliver_case=is_admin,
+                            can_view_financial=is_admin,
+                            can_set_payment=is_admin,
+                            can_mark_paid=is_admin,
+                            can_export_financial=is_admin,
+                            can_generate_report=True,
+                            can_view_documents=True,
+                            can_upload_documents=True,
+                            can_manage_users=is_admin,
+                            can_manage_permissions=is_admin,
+                            can_view_audit=is_admin,
                             is_active=True
                         )
                         

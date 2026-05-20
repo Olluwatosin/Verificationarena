@@ -46,6 +46,8 @@ class Case(TimeStampedModel):
     subject_phone = models.CharField(max_length=20, blank=True)
     subject_country = models.CharField(max_length=100, blank=True)
     subject_state = models.CharField(max_length=100, blank=True)
+    target_address = models.TextField(blank=True)
+    target_coordinates = models.JSONField(default=dict, blank=True)
     
     # Verification mode
     class VerificationMode(models.TextChoices):
@@ -59,24 +61,44 @@ class Case(TimeStampedModel):
     )
     
     class Status(models.TextChoices):
-        NEW = 'NEW', 'New'
-        READY_FOR_ASSIGNMENT = 'READY_FOR_ASSIGNMENT', 'Ready for Assignment'
-        ASSIGNED = 'ASSIGNED', 'Assigned'
-        IN_PROGRESS = 'IN_PROGRESS', 'In Progress'
-        PENDING_OPERATION_APPROVAL = 'PENDING_OPERATION_APPROVAL', 'Pending Operation Approval'
-        PENDING_ADMIN_APPROVAL = 'PENDING_ADMIN_APPROVAL', 'Pending Admin Approval'
+        POSTED_BY_CEO = 'POSTED_BY_CEO', 'Posted by CEO'
+        ADMIN_POOL = 'ADMIN_POOL', 'Admin Pool'
+        ADMIN_CLAIMED = 'ADMIN_CLAIMED', 'Admin Claimed'
+        REGIONAL_POOL = 'REGIONAL_POOL', 'Regional Pool'
+        OPS_CLAIMED = 'OPS_CLAIMED', 'Ops Claimed'
+        FIELD_WORK = 'FIELD_WORK', 'Field Work'
+        PENDING_REVIEW = 'PENDING_REVIEW', 'Pending Review'
         COMPLETED = 'COMPLETED', 'Completed'
         SENT = 'SENT', 'Sent to Client'
         PAID = 'PAID', 'Paid'
-        REOPENED = 'REOPENED', 'Reopened'
+        FIELD_EXCEPTION = 'FIELD_EXCEPTION', 'Field Exception'
 
     # Case status using FSM
     status = FSMField(
-        default=Status.NEW,
+        default=Status.POSTED_BY_CEO,
         choices=Status.choices,
         protected=True
     )
     
+    # Stage 15: Global Data Structure
+    class Country(models.TextChoices):
+        NIGERIA = 'Nigeria', 'Nigeria'
+        KENYA = 'Kenya', 'Kenya'
+        SOUTH_AFRICA = 'South Africa', 'South Africa'
+        GHANA = 'Ghana', 'Ghana'
+        EGYPT = 'Egypt', 'Egypt'
+        OTHER = 'Other', 'Other'
+
+    country = models.CharField(
+        max_length=100, 
+        choices=Country.choices,
+        default=Country.NIGERIA,
+        db_index=True
+    )
+    currency = models.CharField(max_length=10, default='NGN', db_index=True)
+    assigned_region = models.CharField(max_length=100, blank=True, db_index=True, help_text='Region or country this case is restricted to')
+    payout_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+
     # Team assignment
     team = models.ForeignKey(
         'companies.Team',
@@ -96,6 +118,24 @@ class Case(TimeStampedModel):
         help_text='Admin who claimed this case'
     )
     
+    # Stage 14: Assignment
+    assigned_admin = models.ForeignKey(
+        'users.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='admin_assigned_cases',
+        help_text='Admin who currently owns this case'
+    )
+    assigned_ops = models.ForeignKey(
+        'users.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='ops_assigned_cases',
+        help_text='Ops who currently owns this case'
+    )
+
     # Assignment
     assigned_to = models.ForeignKey(
         'users.User',
@@ -109,6 +149,7 @@ class Case(TimeStampedModel):
     sla_deadline = models.DateTimeField(null=True, blank=True, db_index=True)
     is_overdue = models.BooleanField(default=False)
     completed_at = models.DateTimeField(null=True, blank=True)
+    dispatched_at = models.DateTimeField(null=True, blank=True, help_text='Exact timestamp when final report was dispatched to client')
 
     # Financial tracking
     client_revenue = models.DecimalField(
@@ -153,6 +194,15 @@ class Case(TimeStampedModel):
     notes = models.TextField(blank=True)
     remarks = models.TextField(blank=True, help_text='Additional remarks or observations')
     
+    # Client Feedback (Stage 13)
+    client_rating = models.PositiveIntegerField(
+        null=True, 
+        blank=True,
+        choices=[(i, str(i)) for i in range(1, 6)],
+        help_text='Rating from 1 to 5 stars'
+    )
+    client_feedback = models.TextField(blank=True, help_text='Feedback from the requesting organization')
+
     # Soft delete
     is_deleted = models.BooleanField(default=False)
     deleted_at = models.DateTimeField(null=True, blank=True)
@@ -181,53 +231,65 @@ class Case(TimeStampedModel):
         return f"{self.case_id} - {self.subject_name}"
 
     def save(self, *args, **kwargs):
+        if not self.sla_deadline and not self.pk:
+            from django.utils import timezone
+            from datetime import timedelta
+            self.sla_deadline = timezone.now() + timedelta(days=10)
+            
         super().save(*args, **kwargs)
         Case.objects.filter(pk=self.pk).update(
             search_vector=SearchVector('case_id', 'subject_name', 'subject_email', 'subject_phone')
         )
     
-    @transition(field=status, source=Status.NEW, target=Status.READY_FOR_ASSIGNMENT)
-    def mark_ready(self):
-        """Admin claims and marks case ready for assignment."""
+    @transition(field=status, source=Status.POSTED_BY_CEO, target=Status.ADMIN_POOL)
+    def post_to_admin_pool(self):
+        """Move case to global admin pool."""
 
-    @transition(field=status, source=Status.READY_FOR_ASSIGNMENT, target=Status.ASSIGNED)
-    def mark_assigned(self):
-        """Operation assigns case to freelancer."""
+    @transition(field=status, source=Status.ADMIN_POOL, target=Status.ADMIN_CLAIMED)
+    def admin_claim(self):
+        """Admin claims case from the global pool."""
 
-    @transition(field=status, source=[Status.ASSIGNED, Status.REOPENED], target=Status.IN_PROGRESS)
-    def start_processing(self):
-        """Freelancer starts working on case."""
+    @transition(field=status, source=Status.ADMIN_CLAIMED, target=Status.REGIONAL_POOL)
+    def post_to_regional_pool(self):
+        """Admin moves case to regional pool for Ops claiming."""
 
-    @transition(field=status, source=Status.IN_PROGRESS, target=Status.PENDING_OPERATION_APPROVAL)
-    def submit_for_operation_review(self):
-        """Freelancer submits for operation review."""
+    @transition(field=status, source=Status.REGIONAL_POOL, target=Status.OPS_CLAIMED)
+    def ops_claim(self):
+        """Ops claims case from the regional pool."""
 
-    @transition(field=status, source=Status.PENDING_OPERATION_APPROVAL, target=Status.IN_PROGRESS)
-    def return_to_freelancer(self):
-        """Operation returns case to freelancer."""
+    @transition(field=status, source=Status.OPS_CLAIMED, target=Status.FIELD_WORK)
+    def mark_field_work(self):
+        """Ops prepares case for freelancer assignment or marks as field work."""
 
-    @transition(field=status, source=Status.PENDING_OPERATION_APPROVAL, target=Status.PENDING_ADMIN_APPROVAL)
-    def approve_by_operation(self):
-        """Operation approves and sends to admin."""
+    @transition(field=status, source=Status.FIELD_WORK, target=Status.PENDING_REVIEW)
+    def submit_for_review(self):
+        """Freelancer submits for review."""
 
-    @transition(field=status, source=Status.PENDING_ADMIN_APPROVAL, target=Status.COMPLETED)
-    def approve_by_admin(self):
-        """Admin gives final approval."""
+    @transition(field=status, source=Status.PENDING_REVIEW, target=Status.FIELD_WORK)
+    def return_to_field_work(self):
+        """Return case to freelancer for rework."""
+
+    @transition(field=status, source=Status.PENDING_REVIEW, target=Status.COMPLETED)
+    def mark_completed(self):
+        """Final approval and completion."""
         from django.utils import timezone
         self.completed_at = timezone.now()
 
     @transition(field=status, source=Status.COMPLETED, target=Status.SENT)
     def mark_sent(self):
-        """CEO marks case as sent to client."""
+        """Mark case as sent to client."""
 
     @transition(field=status, source=Status.SENT, target=Status.PAID)
     def mark_paid(self):
-        """Mark freelancer payment as paid."""
+        """Mark case as paid."""
+        from django.utils import timezone
+        self.paid_at = timezone.now()
+        self.payment_status = 'PAID'
 
     @transition(
         field=status,
-        source=[Status.PENDING_OPERATION_APPROVAL, Status.PENDING_ADMIN_APPROVAL, Status.COMPLETED, Status.SENT, Status.PAID],
-        target=Status.REOPENED,
+        source=[Status.PENDING_REVIEW, Status.COMPLETED, Status.SENT, Status.PAID],
+        target=Status.FIELD_WORK,
     )
     def reopen(self):
         """Reopen case for rework."""

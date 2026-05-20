@@ -89,6 +89,22 @@ class CanApproveSubmission(HasPermission):
         return super().has_permission(request, view)
 
 
+class CanCompleteCase(HasPermission):
+    """Permission to complete cases."""
+
+    def has_permission(self, request, view):
+        view.required_permission = 'can_complete_case'
+        return super().has_permission(request, view)
+
+
+class CanDeliverCase(HasPermission):
+    """Permission to deliver cases."""
+
+    def has_permission(self, request, view):
+        view.required_permission = 'can_deliver_case'
+        return super().has_permission(request, view)
+
+
 class CanGenerateReport(HasPermission):
     """Permission to generate reports."""
 
@@ -97,11 +113,67 @@ class CanGenerateReport(HasPermission):
         return super().has_permission(request, view)
 
 
+class CanViewDocuments(HasPermission):
+    """Permission to view documents."""
+
+    def has_permission(self, request, view):
+        view.required_permission = 'can_view_documents'
+        return super().has_permission(request, view)
+
+
+class CanUploadDocuments(HasPermission):
+    """Permission to upload documents."""
+
+    def has_permission(self, request, view):
+        view.required_permission = 'can_upload_documents'
+        return super().has_permission(request, view)
+
+
 class CanReopenCase(HasPermission):
     """Permission to reopen closed cases."""
 
     def has_permission(self, request, view):
         view.required_permission = 'can_reopen_case'
+        return super().has_permission(request, view)
+
+
+class CanCreateCase(HasPermission):
+    """Permission to create cases."""
+
+    def has_permission(self, request, view):
+        view.required_permission = 'can_create_case'
+        return super().has_permission(request, view)
+
+
+class CanClaimCase(HasPermission):
+    """Permission to claim cases."""
+
+    def has_permission(self, request, view):
+        view.required_permission = 'can_claim_case'
+        return super().has_permission(request, view)
+
+
+class CanManageUsers(HasPermission):
+    """Permission to manage users."""
+
+    def has_permission(self, request, view):
+        view.required_permission = 'can_manage_users'
+        return super().has_permission(request, view)
+
+
+class CanManagePermissions(HasPermission):
+    """Permission to manage permissions."""
+
+    def has_permission(self, request, view):
+        view.required_permission = 'can_manage_permissions'
+        return super().has_permission(request, view)
+
+
+class CanViewAudit(HasPermission):
+    """Permission to view audit logs."""
+
+    def has_permission(self, request, view):
+        view.required_permission = 'can_view_audit'
         return super().has_permission(request, view)
 
 

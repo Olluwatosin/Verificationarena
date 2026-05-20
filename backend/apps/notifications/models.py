@@ -9,7 +9,26 @@ from simple_history.models import HistoricalRecords
 from apps.core.models import TimeStampedModel
 
 
-class NotificationLog(TimeStampedModel):
+class BaseNotification(TimeStampedModel):
+    """
+    Abstract base model for notifications with restricted delivery channels.
+    """
+    class Channel(models.TextChoices):
+        EMAIL = 'EMAIL', 'Email'
+        PUSH = 'PUSH', 'Push'
+
+    channel = models.CharField(
+        max_length=10,
+        choices=Channel.choices,
+        default=Channel.EMAIL,
+        db_index=True
+    )
+
+    class Meta:
+        abstract = True
+
+
+class NotificationLog(BaseNotification):
     """
     In-app notification record for a company-scoped recipient.
     """

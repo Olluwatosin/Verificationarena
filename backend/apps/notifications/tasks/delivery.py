@@ -61,15 +61,16 @@ def _send_email(notification_type, recipient, title, message, context):
 
 
 @shared_task(name='apps.notifications.tasks.send_notification')
-def send_notification(notification_type, recipient_id, company_id, context=None):
+def send_notification(notification_type, recipient_id, company_id, context=None, send_in_app=True):
     """
-    Create in-app notification and send email in one async task.
-
+    Create in-app notification and send email.
+    
     Args:
         notification_type (str): Notification type enum value
         recipient_id (str): Recipient user UUID
         company_id (str): Company UUID scope
         context (dict): Additional render metadata
+        send_in_app (bool): Whether to create an in-app NotificationLog
     """
     context = context or {}
     recipient = User.objects.filter(id=recipient_id, company_id=company_id, is_active=True).first()
@@ -79,15 +80,17 @@ def send_notification(notification_type, recipient_id, company_id, context=None)
     title, message = _render_notification_content(notification_type, context)
 
     metadata = dict(context)
-    notification_log = NotificationLog.objects.create(
-        recipient=recipient,
-        company_id=company_id,
-        notification_type=notification_type,
-        title=title,
-        message=message,
-        is_read=False,
-        metadata=metadata,
-    )
+    notification_log = None
+    if send_in_app:
+        notification_log = NotificationLog.objects.create(
+            recipient=recipient,
+            company_id=company_id,
+            notification_type=notification_type,
+            title=title,
+            message=message,
+            is_read=False,
+            metadata=metadata,
+        )
 
     try:
         email_result = _send_email(notification_type, recipient, title, message, context)
@@ -95,26 +98,28 @@ def send_notification(notification_type, recipient_id, company_id, context=None)
     except Exception as exc:
         metadata.update({'email_sent': False, 'email_error': str(exc)})
 
-    notification_log.metadata = metadata
-    notification_log.save(update_fields=['metadata', 'updated_at'])
+    if notification_log:
+        notification_log.metadata = metadata
+        notification_log.save(update_fields=['metadata', 'updated_at'])
 
     AuditService.log(
         company=recipient.company,
         actor=None,
         action='notification_dispatched',
         target_type='Notification',
-        target_id=notification_log.id,
+        target_id=notification_log.id if notification_log else None,
         metadata={
             'notification_type': notification_type,
             'recipient_id': str(recipient.id),
             'email_sent': metadata.get('email_sent'),
+            'in_app_sent': send_in_app,
             'source': 'apps.notifications.tasks.send_notification',
         },
     )
 
     return {
         'status': 'sent',
-        'notification_id': str(notification_log.id),
+        'notification_id': str(notification_log.id) if notification_log else None,
         'recipient_id': str(recipient.id),
     }
 

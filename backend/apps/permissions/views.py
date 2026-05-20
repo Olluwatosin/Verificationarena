@@ -10,6 +10,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from apps.permissions.models import UserCompanyPermission
+from apps.permissions.permissions import CanManagePermissions
 from apps.permissions.serializers import (
     UserCompanyPermissionCreateSerializer,
     UserCompanyPermissionSerializer,
@@ -27,6 +28,14 @@ class UserCompanyPermissionViewSet(viewsets.ModelViewSet):
     """
 
     permission_classes = [IsAuthenticated]
+
+    def get_permissions(self):
+        """
+        Secure sensitive actions with CanManagePermissions.
+        """
+        if self.action in ['create', 'update', 'partial_update', 'destroy', 'activate', 'deactivate']:
+            return [IsAuthenticated(), CanManagePermissions()]
+        return [permission() for permission in self.permission_classes]
 
     def get_queryset(self):
         """Return permissions only for current request company context."""
@@ -95,10 +104,19 @@ class UserCompanyPermissionViewSet(viewsets.ModelViewSet):
             'can_set_payment': 'Set payment amounts',
             'can_mark_paid': 'Mark payments as paid',
             'can_export_financial': 'Export financial data',
+            'can_create_case': 'Create new verification cases',
+            'can_claim_case': 'Claim and prepare cases',
             'can_assign_case': 'Assign cases to users',
             'can_approve_submission': 'Approve case submissions',
+            'can_complete_case': 'Final approval and completion',
+            'can_deliver_case': 'Mark as delivered to client',
             'can_generate_report': 'Generate reports',
+            'can_view_documents': 'View and download documents',
+            'can_upload_documents': 'Upload new documents',
             'can_reopen_case': 'Reopen closed cases',
+            'can_manage_users': 'Manage company users',
+            'can_manage_permissions': 'Manage user permissions',
+            'can_view_audit': 'View audit logs',
         }
         flags = [
             {'name': name, 'description': descriptions.get(name, '')}

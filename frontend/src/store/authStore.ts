@@ -33,7 +33,7 @@ const useAuthStore = create<AuthState>((set) => ({
   setUser: (user: User) => set({ user, isAuthenticated: true }),
   
   logout: () => {
-    localStorage.removeItem('access_token');
+    localStorage.removeItem('token');
     localStorage.removeItem('refresh_token');
     set({ user: null, isAuthenticated: false });
   },

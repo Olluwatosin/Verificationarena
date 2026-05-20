@@ -7,7 +7,7 @@ import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { useAuthStore } from './store';
 import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
-import { LoginPage } from './pages/LoginPage';
+import { LoginPage } from './pages/auth/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { CasesPage } from './pages/CasesPage';
 import { CaseDetailPage } from './pages/CaseDetailPage';
@@ -16,6 +16,10 @@ import { FinancialPage } from './pages/FinancialPage';
 import { PermissionsPage } from './pages/PermissionsPage';
 import { DocumentsPage } from './pages/DocumentsPage';
 import { NotificationsPage } from './pages/NotificationsPage';
+import { MobileTasksPage } from './pages/MobileTasksPage';
+import { RegionalDashboardPage } from './pages/RegionalDashboardPage';
+import { FreelancerSignup } from './pages/auth/FreelancerSignup';
+import { WaitingRoom } from './pages/auth/WaitingRoom';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -30,6 +34,20 @@ const queryClient = new QueryClient({
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const { isAuthenticated } = useAuthStore();
   return isAuthenticated ? <>{children}</> : <Navigate to="/login" replace />;
+};
+
+const RoleBasedRedirect = ({ children }: { children: React.ReactNode }) => {
+  const { permissions } = useAuthStore();
+  
+  // Logic: FREELANCER -> /mobile-tasks, OPERATIONS -> /regional-dashboard
+  if (permissions?.role === 'FREELANCER') {
+    return <Navigate to="/mobile-tasks" replace />;
+  }
+  if (permissions?.role === 'OPERATIONS') {
+    return <Navigate to="/regional-dashboard" replace />;
+  }
+  
+  return <>{children}</>;
 };
 
 const Layout = ({ children }: { children: React.ReactNode }) => {
@@ -50,12 +68,34 @@ function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/freelancer-signup" element={<FreelancerSignup />} />
+          <Route path="/waiting-room" element={<WaitingRoom />} />
           <Route
             path="/dashboard"
             element={
               <ProtectedRoute>
                 <Layout>
-                  <DashboardPage />
+                  <RoleBasedRedirect>
+                    <DashboardPage />
+                  </RoleBasedRedirect>
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/mobile-tasks"
+            element={
+              <ProtectedRoute>
+                <MobileTasksPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/regional-dashboard"
+            element={
+              <ProtectedRoute>
+                <Layout>
+                  <RegionalDashboardPage />
                 </Layout>
               </ProtectedRoute>
             }
@@ -126,6 +166,16 @@ function App() {
               <ProtectedRoute>
                 <Layout>
                   <NotificationsPage />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/analytics"
+            element={
+              <ProtectedRoute>
+                <Layout>
+                  <DashboardPage />
                 </Layout>
               </ProtectedRoute>
             }

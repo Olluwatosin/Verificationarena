@@ -12,6 +12,10 @@ export interface User {
   company: string;
   company_name: string;
   is_active: boolean;
+  is_ceo: boolean;
+  can_invite_others: boolean;
+  assigned_region: string;
+  role?: string; // Optional for UI mapping
 }
 
 export interface Company {
@@ -30,15 +34,17 @@ export interface Permission {
   user_name: string;
   company: string;
   company_name: string;
-  role: 'CEO' | 'ADMIN' | 'MANAGER' | 'AGENT' | 'VIEWER';
+  role: 'CEO' | 'ADMIN' | 'MANAGER' | 'AGENT' | 'VIEWER' | 'OPERATIONS' | 'FREELANCER';
   can_view_financial: boolean;
   can_set_payment: boolean;
   can_mark_paid: boolean;
   can_export_financial: boolean;
+  can_create_case: boolean;
   can_assign_case: boolean;
   can_approve_submission: boolean;
   can_reopen_case: boolean;
   can_generate_report: boolean;
+  can_manage_users: boolean;
   is_active: boolean;
   created_at: string;
   updated_at: string;
@@ -51,6 +57,8 @@ export interface Case {
   company_name: string;
   verification_type: string;
   verification_type_name: string;
+  verification_type_code: string;
+  issuing_authority: string;
   requesting_organization: string | null;
   requesting_organization_name: string | null;
   subject_name: string;
@@ -58,13 +66,15 @@ export interface Case {
   subject_phone: string;
   subject_country: string;
   subject_state: string;
+  target_address: string;
   verification_mode: 'ONLINE' | 'ONSITE';
-  status: 'NEW' | 'ASSIGNED' | 'IN_PROGRESS' | 'SUBMITTED' | 'APPROVED' | 'COMPLETED' | 'PAID' | 'REOPENED';
+  status: 'NEW' | 'ASSIGNED' | 'IN_PROGRESS' | 'SUBMITTED' | 'APPROVED' | 'COMPLETED' | 'PAID' | 'REOPENED' | 'POSTED_BY_CEO' | 'ADMIN_POOL' | 'REGIONAL_POOL';
   priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
   assigned_to: string | null;
   assigned_to_name: string | null;
   sla_deadline: string | null;
   payment_amount: number | null;
+  payout_amount: number | null;
   payment_status: 'PENDING' | 'PAID' | 'FAILED' | null;
   notes: string;
   remarks: string;

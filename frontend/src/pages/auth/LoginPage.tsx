@@ -3,8 +3,8 @@
  */
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useLogin, useCurrentUser, useMyPermissions } from '../api/hooks';
-import { useAuthStore } from '../store';
+import { useLogin } from '../../api/hooks';
+import { useAuthStore } from '../../store';
 
 export const LoginPage = () => {
   const [username, setUsername] = useState('');
@@ -20,11 +20,12 @@ export const LoginPage = () => {
     setError('');
 
     try {
+      // Use username and password (NOT email)
       const tokens = await login.mutateAsync({ username, password });
-      localStorage.setItem('access_token', tokens.access);
-      localStorage.setItem('refresh_token', tokens.refresh);
+      
+      // Tokens are now saved in the hook's onSuccess
 
-      // Fetch user and permissions
+      // Fetch user and permissions using the new token key
       const userResponse = await fetch('http://localhost:8000/api/v1/auth/users/me/', {
         headers: { Authorization: `Bearer ${tokens.access}` },
       });
@@ -65,6 +66,7 @@ export const LoginPage = () => {
             </label>
             <input
               type="text"
+              name="username"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
@@ -78,6 +80,7 @@ export const LoginPage = () => {
             </label>
             <input
               type="password"
+              name="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
@@ -97,6 +100,15 @@ export const LoginPage = () => {
         <div className="mt-6 text-sm text-gray-600">
           <p>Test credentials:</p>
           <p className="font-mono">user1_1 / password123</p>
+          <div className="mt-4 pt-4 border-t border-gray-100">
+            <p className="mb-2">New freelancer?</p>
+            <button
+              onClick={() => navigate('/freelancer-signup')}
+              className="text-blue-600 font-bold hover:underline"
+            >
+              Sign up as a Verification Agent
+            </button>
+          </div>
         </div>
       </div>
     </div>

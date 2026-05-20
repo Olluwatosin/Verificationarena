@@ -22,10 +22,19 @@ class UserCompanyPermission(TimeStampedModel):
         'can_set_payment',
         'can_mark_paid',
         'can_export_financial',
+        'can_create_case',
+        'can_claim_case',
         'can_assign_case',
         'can_approve_submission',
-        'can_generate_report',
+        'can_complete_case',
+        'can_deliver_case',
         'can_reopen_case',
+        'can_generate_report',
+        'can_view_documents',
+        'can_upload_documents',
+        'can_manage_users',
+        'can_manage_permissions',
+        'can_view_audit',
     )
     TRACKED_FIELDS = ('role', *FEATURE_FLAG_FIELDS, 'is_active')
     OVERRIDE_ROLES = ('CEO',)
@@ -48,6 +57,8 @@ class UserCompanyPermission(TimeStampedModel):
             ('MANAGER', 'Manager'),
             ('AGENT', 'Agent'),
             ('VIEWER', 'Viewer'),
+            ('FREELANCER', 'Freelancer Agent'),
+            ('OPERATIONS', 'Operations Manager'),
         ]
     )
 
@@ -58,14 +69,28 @@ class UserCompanyPermission(TimeStampedModel):
     can_export_financial = models.BooleanField(default=False)
 
     # Feature flags - Case permissions
+    can_create_case = models.BooleanField(default=False)
+    can_claim_case = models.BooleanField(default=False)
     can_assign_case = models.BooleanField(default=False)
     can_approve_submission = models.BooleanField(default=False)
+    can_complete_case = models.BooleanField(default=False)
+    can_deliver_case = models.BooleanField(default=False)
     can_reopen_case = models.BooleanField(default=False)
 
     # Feature flags - Report permissions
     can_generate_report = models.BooleanField(default=False)
 
+    # Feature flags - Document permissions
+    can_view_documents = models.BooleanField(default=False)
+    can_upload_documents = models.BooleanField(default=False)
+
+    # Feature flags - System permissions
+    can_manage_users = models.BooleanField(default=False)
+    can_manage_permissions = models.BooleanField(default=False)
+    can_view_audit = models.BooleanField(default=False)
+
     is_active = models.BooleanField(default=True)
+    is_ceo = models.BooleanField(default=False, help_text='Designates that this user is a CEO within this company context.')
     history = HistoricalRecords()
 
     class Meta:

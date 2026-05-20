@@ -49,6 +49,70 @@ class PaymentAuditLog(TimeStampedModel):
         return f"{self.case.case_id} - {self.action}"
 
 
+class Transaction(TimeStampedModel):
+    """
+    Comprehensive financial ledger entry for a case.
+    
+    Supports revenue and payout tracking with CEO approval workflow.
+    """
+    class TransactionType(models.TextChoices):
+        REVENUE = 'REVENUE', 'Revenue'
+        PAYOUT = 'PAYOUT', 'Payout'
+
+    class Status(models.TextChoices):
+        AWAITING_CEO_APPROVAL = 'AWAITING_CEO_APPROVAL', 'Awaiting CEO Approval'
+        APPROVED = 'APPROVED', 'Approved'
+        REJECTED = 'REJECTED', 'Rejected'
+        COMPLETED = 'COMPLETED', 'Completed'
+
+    company = models.ForeignKey(
+        'companies.Company',
+        on_delete=models.CASCADE,
+        related_name='transactions'
+    )
+    case = models.ForeignKey(
+        'cases.Case',
+        on_delete=models.CASCADE,
+        related_name='transactions'
+    )
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    transaction_type = models.CharField(
+        max_length=20,
+        choices=TransactionType.choices,
+        db_index=True
+    )
+    status = models.CharField(
+        max_length=30,
+        choices=Status.choices,
+        default=Status.AWAITING_CEO_APPROVAL,
+        db_index=True
+    )
+    created_by = models.ForeignKey(
+        'users.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name='created_transactions'
+    )
+    approved_by = models.ForeignKey(
+        'users.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='approved_transactions'
+    )
+    history = HistoricalRecords()
+
+    class Meta:
+        indexes = [
+            models.Index(fields=['company', 'status']),
+            models.Index(fields=['company', 'transaction_type']),
+            models.Index(fields=['case', 'transaction_type']),
+        ]
+
+    def __str__(self):
+        return f"{self.transaction_type} - {self.amount} ({self.status})"
+
+
 class FinancialSummary(TimeStampedModel):
     """
     Cached monthly company-scoped financial summary for dashboards/reports.

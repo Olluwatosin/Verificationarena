@@ -4,7 +4,7 @@
 import { Link, useLocation } from 'react-router-dom';
 import { 
   LayoutDashboard, Briefcase, DollarSign, Users, 
-  FileText, Bell, Settings, LogOut 
+  FileText, Bell, Settings, LogOut, Globe
 } from 'lucide-react';
 import { useAuthStore, useUIStore } from '../store';
 
@@ -15,16 +15,19 @@ export const Sidebar = () => {
 
   if (!sidebarOpen) return null;
 
+  const isCEO = user?.is_ceo && (permissions?.role === 'ADMIN' || permissions?.role === 'CEO');
+
   const navItems = [
     { path: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
     { path: '/cases', icon: Briefcase, label: 'Cases' },
-    ...(permissions?.can_view_financial ? [
-      { path: '/financial', icon: DollarSign, label: 'Financial' }
-    ] : []),
+    { path: '/financial', icon: DollarSign, label: 'Financial' },
+    { path: '/analytics', icon: Globe, label: 'Analytics' },
     { path: '/permissions', icon: Users, label: 'Permissions' },
     { path: '/documents', icon: FileText, label: 'Documents' },
     { path: '/notifications', icon: Bell, label: 'Notifications' },
   ];
+
+  const displayRole = user?.is_ceo ? 'Agency CEO' : (permissions?.role || 'Staff');
 
   return (
     <div className="w-64 bg-gray-900 text-white h-screen flex flex-col">
@@ -61,7 +64,7 @@ export const Sidebar = () => {
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-sm font-medium truncate">{user?.first_name} {user?.last_name}</p>
-            <p className="text-xs text-gray-400 truncate">{permissions?.role}</p>
+            <p className="text-xs text-gray-400 truncate">{displayRole}</p>
           </div>
         </div>
         <button

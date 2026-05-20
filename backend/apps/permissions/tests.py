@@ -115,6 +115,7 @@ class UserCompanyPermissionScopeApiTestCase(TestCase):
             company=self.company_a,
             role='MANAGER',
             can_view_financial=True,
+            can_manage_permissions=True,
             is_active=True,
         )
         self.permission_b = UserCompanyPermission.objects.create(

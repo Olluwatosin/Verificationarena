@@ -12,5 +12,6 @@ router = DefaultRouter()
 router.register(r'permissions', UserCompanyPermissionViewSet, basename='permission')
 
 urlpatterns = [
+    path('my-perms/', UserCompanyPermissionViewSet.as_view({'get': 'my_permissions'}), name='my-perms'),
     path('', include(router.urls)),
 ]

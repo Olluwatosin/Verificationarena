@@ -154,6 +154,7 @@ SIMPLE_JWT = {
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
         'rest_framework_simplejwt.authentication.JWTAuthentication',
+        'rest_framework.authentication.SessionAuthentication',
     ],
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
@@ -241,9 +242,17 @@ CELERY_TASK_ROUTES = {
         'queue': 'notifications',
         'routing_key': 'notifications.sla_breach',
     },
+    'apps.notifications.tasks.send_sla_warning_task': {
+        'queue': 'notifications',
+        'routing_key': 'notifications.sla_warning',
+    },
     'apps.notifications.tasks.send_notification': {
         'queue': 'notifications',
         'routing_key': 'notifications.send',
+    },
+    'apps.core.webhooks.dispatch_webhook': {
+        'queue': 'notifications',
+        'routing_key': 'notifications.webhook',
     },
     'apps.financial.tasks.aggregate_financial_data': {
         'queue': 'financials',

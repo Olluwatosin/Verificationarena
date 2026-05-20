@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Official Verification Report - {{ case.case_id }}</title>
+    <style>
+        @page {
+            size: A4;
+            margin: 2cm;
+            @bottom-right {
+                content: "Page " counter(page) " of " counter(pages);
+                font-size: 9pt;
+                color: #666;
+            }
+        }
+        body {
+            font-family: 'Helvetica', 'Arial', sans-serif;
+            line-height: 1.6;
+            color: #333;
+            margin: 0;
+            padding: 0;
+        }
+        .header {
+            border-bottom: 2px solid #1a3a5a;
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+        }
+        .header h1 {
+            color: #1a3a5a;
+            margin: 0;
+            text-transform: uppercase;
+            font-size: 24pt;
+        }
+        .header .confidential {
+            color: #d9534f;
+            font-weight: bold;
+            text-transform: uppercase;
+            font-size: 10pt;
+        }
+        .summary-box {
+            background-color: #f8f9fa;
+            border-left: 5px solid #1a3a5a;
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+        .section-title {
+            background-color: #1a3a5a;
+            color: white;
+            padding: 5px 10px;
+            font-weight: bold;
+            text-transform: uppercase;
+            font-size: 12pt;
+            margin-top: 20px;
+            margin-bottom: 10px;
+        }
+        .field-group {
+            margin-bottom: 10px;
+        }
+        .field-label {
+            font-weight: bold;
+            color: #555;
+            width: 150px;
+            display: inline-block;
+        }
+        .field-value {
+            color: #000;
+        }
+        .photo-grid {
+            display: block;
+            margin-top: 10px;
+        }
+        .photo-item {
+            margin-bottom: 20px;
+            page-break-inside: avoid;
+            border: 1px solid #ddd;
+            padding: 10px;
+        }
+        .photo-item img {
+            max-width: 100%;
+            height: auto;
+            display: block;
+            margin-bottom: 10px;
+        }
+        .metadata-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 9pt;
+        }
+        .metadata-table th, .metadata-table td {
+            border: 1px solid #eee;
+            padding: 5px;
+            text-align: left;
+        }
+        .metadata-table th {
+            background-color: #fcfcfc;
+            width: 30%;
+        }
+        .footer {
+            margin-top: 50px;
+            font-size: 8pt;
+            color: #999;
+            text-align: center;
+            border-top: 1px solid #eee;
+            padding-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="confidential">Strictly Confidential - For Authorized Use Only</div>
+        <h1>Verification Report</h1>
+        <div style="float: right; text-align: right; margin-top: -40px;">
+            <strong>Ref:</strong> {{ case.case_id }}<br>
+            <strong>Date:</strong> {{ generated_at.strftime('%Y-%m-%d %H:%M') }}
+        </div>
+    </div>
+
+    <div class="summary-box">
+        <div class="field-group">
+            <span class="field-label">Subject Name:</span>
+            <span class="field-value">{{ case.subject_name }}</span>
+        </div>
+        <div class="field-group">
+            <span class="field-label">Verification Type:</span>
+            <span class="field-value">{{ case.verification_type.name }}</span>
+        </div>
+        <div class="field-group">
+            <span class="field-label">Organization:</span>
+            <span class="field-value">{{ case.requesting_organization.name }}</span>
+        </div>
+        <div class="field-group">
+            <span class="field-label">Final Status:</span>
+            <span class="field-value" style="color: green; font-weight: bold;">{{ case.get_status_display() }}</span>
+        </div>
+    </div>
+
+    <div class="section-title">Executive Summary</div>
+    <p>{{ case.remarks or 'Verification completed successfully as per standard operating procedures.' }}</p>
+
+    <div class="section-title">Evidence & Site Photos</div>
+    <div class="photo-grid">
+        {% for doc in verified_docs %}
+        <div class="photo-item">
+            {% if doc.image_data %}
+            <div style="text-align: center; border: 1px solid #ddd; padding: 10px; margin-bottom: 10px; background: #fff;">
+                <img src="{{ doc.image_data }}" style="max-width: 100%; height: auto; max-height: 400px; display: block; margin: 0 auto;" alt="{{ doc.file_name }}">
+            </div>
+            {% endif %}
+            <strong>Filename:</strong> {{ doc.file_name }}<br>
+            <strong>Type:</strong> {{ doc.get_document_type_display }}<br>
+            <strong>Verified Date:</strong> {{ doc.verified_at.strftime('%Y-%m-%d %H:%M') if doc.verified_at else 'N/A' }}
+            
+            {% if doc.metadata %}
+            <div style="margin-top: 10px;">
+                <strong>Geospatial Metadata:</strong>
+                <table class="metadata-table">
+                    {% for key, value in doc.metadata.items() %}
+                    <tr>
+                        <th>{{ key }}</th>
+                        <td>{{ value }}</td>
+                    </tr>
+                    {% endfor %}
+                </table>
+            </div>
+            {% endif %}
+        </div>
+        {% else %}
+        <p>No verified evidence documents found.</p>
+        {% endfor %}
+    </div>
+
+    <div class="footer">
+        This report was automatically generated by the VeriFlow Verification Engine. 
+        Any tampering with this document is a violation of international compliance standards.
+        &copy; {{ generated_at.year }} VeriFlow Inc.
+    </div>
+</body>
+</html>

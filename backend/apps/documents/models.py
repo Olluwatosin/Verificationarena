@@ -38,24 +38,33 @@ class Document(TimeStampedModel):
     )
 
     # Document details.
-    file = models.FileField(upload_to='case_documents/%Y/%m/%d/')
+    file = models.FileField(upload_to='documents/%Y/%m/%d/')
     file_name = models.CharField(max_length=255)
     file_size = models.BigIntegerField(help_text='File size in bytes')
     file_type = models.CharField(max_length=100)
 
     # Document classification for frontend filtering and workflow handling.
+    class DocumentType(models.TextChoices):
+        SITE_PHOTO = 'SITE_PHOTO', 'Site Photo'
+        SIGNED_CERTIFICATE = 'SIGNED_CERTIFICATE', 'Signed Certificate'
+        IDENTITY_ID = 'IDENTITY_ID', 'Identity ID'
+        SUPPORTING_DOC = 'SUPPORTING_DOC', 'Supporting Document'
+        FINAL_REPORT = 'FINAL_REPORT', 'Final Verification Report'
+
     document_type = models.CharField(
         max_length=50,
-        choices=[
-            ('client_doc', 'Client Document'),
-            ('evidence', 'Evidence'),
-            ('signed_confirmation', 'Signed Confirmation'),
-            ('report', 'Report'),
-        ]
+        choices=DocumentType.choices,
+        default=DocumentType.SUPPORTING_DOC
     )
 
     # Metadata
     description = models.TextField(blank=True)
+    metadata = models.JSONField(
+        default=dict, 
+        blank=True, 
+        help_text='Stores GPS Lat/Long, Device Info, and Original File Size'
+    )
+    
     is_verified = models.BooleanField(default=False)
     verified_at = models.DateTimeField(null=True, blank=True)
     verified_by = models.ForeignKey(

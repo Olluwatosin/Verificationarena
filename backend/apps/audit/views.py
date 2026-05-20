@@ -9,6 +9,7 @@ from rest_framework.permissions import IsAuthenticated
 
 from apps.audit.models import AuditLog
 from apps.audit.serializers import AuditLogSerializer
+from apps.permissions.permissions import CanViewAudit
 
 
 class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
@@ -17,7 +18,7 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
     """
 
     serializer_class = AuditLogSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, CanViewAudit]
     ordering = ['-created_at']
 
     def get_queryset(self):
